@@ -1,1567 +1,41 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Calculator</title>
-  <meta name="description" content="Simple dark-mode calculator for everyday math." />
-  <meta name="theme-color" content="#0d0d0f" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Calculator" />
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
-  <style>
-    :root {
-      --bg: #0d0d0f;
-      --surface: #141418;
-      --surface-2: #1c1c22;
-      --surface-3: #24242c;
-      --border: #2a2a33;
-      --border-soft: #1f1f26;
-      --text: #f1f1f3;
-      --text-muted: #9898a6;
-      --text-dim: #666673;
-      --accent: #d97706;
-      --accent-hover: #ea8814;
-      --accent-soft: rgba(217, 119, 6, 0.14);
-      --ok: #22c55e;
-      --ok-soft: rgba(34, 197, 94, 0.14);
-      --indigo: #6366f1;
-      --indigo-soft: rgba(99, 102, 241, 0.16);
-      --danger: #ef4444;
-      --danger-soft: rgba(239, 68, 68, 0.14);
-      --warn: #f59e0b;
-      --radius: 14px;
-      --radius-sm: 10px;
-      --safe-top: env(safe-area-inset-top, 0px);
-      --safe-bottom: env(safe-area-inset-bottom, 0px);
-      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", system-ui, sans-serif;
-      --mono: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
-      /* Room theme defaults */
-      --room-bg: #0d0d0f;
-      --room-in: #1a1a21;
-      --room-out: #2a2117;
-      --room-out-border: rgba(217, 119, 6, 0.38);
-      --room-accent: #d97706;
-    }
 
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0; padding: 0; height: 100%; width: 100%;
-      background: #070709; color: var(--text);
-      font-family: var(--font); font-size: 14px;
-      overflow: hidden; overscroll-behavior: none;
-    }
-
-    button, input, textarea, select {
-      font-family: inherit; color: inherit; font-size: 14px;
-    }
-    button { cursor: pointer; background: none; border: none; padding: 0; }
-    input, textarea, select {
-      background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: var(--radius-sm); padding: 10px 12px;
-      outline: none; width: 100%; transition: border-color .15s;
-    }
-    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
-    textarea { resize: none; }
-
-    .app-shell {
-      position: relative; width: 100%; height: 100dvh; max-width: 480px;
-      margin: 0 auto; background: var(--bg);
-      display: flex; flex-direction: column; overflow: hidden;
-      box-shadow: 0 0 0 1px #18181d;
-    }
-
-    .hidden { display: none !important; }
-    .muted { color: var(--text-muted); }
-    .dim { color: var(--text-dim); }
-    .mono { font-family: var(--mono); }
-    .row { display: flex; align-items: center; gap: 8px; }
-    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .col { display: flex; flex-direction: column; gap: 8px; }
-    .grow { flex: 1; min-width: 0; }
-    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-    /* ---------- ICONS ---------- */
-    svg.ic {
-      width: 20px; height: 20px; stroke: currentColor; fill: none;
-      stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
-      flex-shrink: 0;
-    }
-    svg.ic-sm { width: 16px; height: 16px; }
-    svg.ic-xs { width: 13px; height: 13px; }
-    svg.ic-lg { width: 24px; height: 24px; }
-
-    /* ---------- STEALTH CALCULATOR ---------- */
-    #view-calc {
-      position: absolute; inset: 0; background: #0d0d0f;
-      display: flex; flex-direction: column; justify-content: flex-end;
-      padding: calc(16px + var(--safe-top)) 18px calc(22px + var(--safe-bottom));
-      z-index: 50; user-select: none;
-    }
-    .calc-display {
-      padding: 12px 6px 22px; text-align: right; min-height: 150px;
-      display: flex; flex-direction: column; justify-content: flex-end; gap: 6px;
-    }
-    .calc-expr {
-      font-size: 18px; color: var(--text-dim); min-height: 24px;
-      font-weight: 400; letter-spacing: 0.3px; word-break: break-all;
-    }
-    .calc-val {
-      font-size: 56px; font-weight: 300; line-height: 1.05;
-      color: #f4f4f6; letter-spacing: -1.5px; word-break: break-all;
-      font-variant-numeric: tabular-nums;
-    }
-    .calc-val.sm { font-size: 40px; }
-    .calc-val.xs { font-size: 30px; }
-    .calc-grid {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
-    }
-    .c-btn {
-      aspect-ratio: 1 / 0.92; border-radius: 18px;
-      background: #17171c; color: #f1f1f3;
-      font-size: 25px; font-weight: 400;
-      display: flex; align-items: center; justify-content: center;
-      transition: transform .07s, background .12s;
-      border: 1px solid #202027;
-      font-variant-numeric: tabular-nums;
-    }
-    .c-btn:active { transform: scale(0.94); background: #222229; }
-    .c-btn.fn { background: #23232b; color: #d4d4dc; font-size: 20px; border-color: #2c2c35; }
-    .c-btn.op { background: #1e1a15; color: var(--accent); font-size: 28px; border-color: #2e2518; }
-    .c-btn.op:active { background: #2b2217; }
-    .c-btn.eq { background: var(--accent); color: #0d0d0f; font-size: 28px; font-weight: 500; border-color: var(--accent); }
-    .c-btn.eq:active { background: var(--accent-hover); }
-    .c-btn.zero { grid-column: span 2; aspect-ratio: auto; justify-content: flex-start; padding-left: 28px; }
-
-    /* ---------- DECOY VAULT ---------- */
-    #view-decoy {
-      position: absolute; inset: 0; background: #0f1013; z-index: 48;
-      display: flex; flex-direction: column;
-    }
-    .decoy-hdr {
-      padding: calc(14px + var(--safe-top)) 16px 12px;
-      border-bottom: 1px solid var(--border-soft);
-      display: flex; align-items: center; justify-content: space-between;
-      background: var(--surface);
-    }
-    .decoy-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-
-    /* ---------- PRIVACY BLUR CURTAIN ---------- */
-    #blur-curtain {
-      position: fixed; inset: 0; background: rgba(10, 10, 12, 0.92);
-      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
-      z-index: 9999; display: flex; align-items: center; justify-content: center;
-      color: var(--text-dim); font-size: 13px; letter-spacing: .4px;
-    }
-
-    /* ---------- CANARY WATERMARK ---------- */
-    #canary-layer {
-      position: absolute; inset: 0; pointer-events: none; z-index: 40;
-      overflow: hidden; opacity: 0.045;
-      display: grid; grid-template-columns: repeat(2, 1fr);
-      align-content: space-around; justify-items: center;
-      transform: rotate(-22deg) scale(1.25);
-    }
-    #canary-layer span {
-      font-family: var(--mono); font-size: 11px; color: #fff;
-      white-space: nowrap; letter-spacing: .8px; padding: 20px 10px;
-    }
-
-    /* ---------- AUTH / ONBOARDING ---------- */
-    #view-auth {
-      position: absolute; inset: 0; background: var(--bg); z-index: 45;
-      overflow-y: auto; padding: calc(20px + var(--safe-top)) 20px calc(28px + var(--safe-bottom));
-      display: flex; flex-direction: column; justify-content: center;
-    }
-    .auth-card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 14px;
-    }
-    .seg-tabs {
-      display: flex; background: var(--surface-2); border-radius: 10px; padding: 3px;
-      border: 1px solid var(--border-soft);
-    }
-    .seg-tab {
-      flex: 1; padding: 8px 10px; border-radius: 7px; font-size: 13px;
-      font-weight: 500; color: var(--text-muted); transition: all .15s;
-    }
-    .seg-tab.active { background: var(--surface-3); color: var(--text); }
-
-    /* ---------- BUTTONS ---------- */
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-      padding: 10px 14px; border-radius: var(--radius-sm);
-      font-weight: 500; font-size: 13.5px; transition: all .13s;
-      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
-    }
-    .btn:active { transform: scale(0.97); }
-    .btn-primary { background: var(--accent); border-color: var(--accent); color: #0d0d0f; font-weight: 600; }
-    .btn-primary:active { background: var(--accent-hover); }
-    .btn-danger { background: var(--danger-soft); border-color: rgba(239,68,68,.35); color: #fca5a5; }
-    .btn-ok { background: var(--ok-soft); border-color: rgba(34,197,94,.35); color: #86efac; }
-    .btn-ghost { background: transparent; border-color: transparent; color: var(--text-muted); padding: 7px; }
-    .btn-ghost:active { background: var(--surface-2); }
-    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
-    .btn-full { width: 100%; }
-    .icon-btn {
-      width: 34px; height: 34px; border-radius: 9px;
-      display: inline-flex; align-items: center; justify-content: center;
-      color: var(--text-muted); background: transparent; border: 1px solid transparent;
-    }
-    .icon-btn:active { background: var(--surface-2); color: var(--text); }
-    .icon-btn.active { color: var(--accent); background: var(--accent-soft); border-color: rgba(217,119,6,.3); }
-
-    /* ---------- MAIN VAULT SHELL ---------- */
-    #view-vault {
-      position: relative; flex: 1; display: flex; flex-direction: column;
-      height: 100%; overflow: hidden; z-index: 10;
-    }
-    .top-bar {
-      padding: calc(10px + var(--safe-top)) 14px 10px;
-      background: var(--surface); border-bottom: 1px solid var(--border-soft);
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      flex-shrink: 0;
-    }
-    .brand-title { font-size: 16px; font-weight: 650; letter-spacing: -0.2px; }
-    .sync-dot {
-      width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); flex-shrink: 0;
-    }
-    .sync-dot.ok { background: var(--ok); }
-    .sync-dot.busy { background: var(--warn); }
-    .sync-dot.err { background: var(--danger); }
-
-    .announcement-bar {
-      background: rgba(217, 119, 6, 0.12); border-bottom: 1px solid rgba(217, 119, 6, 0.28);
-      padding: 8px 14px; font-size: 12.5px; color: #fcd34d;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    }
-
-    .main-scroll {
-      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
-      padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 12px;
-    }
-    .tab-pane { display: none; flex-direction: column; gap: 12px; }
-    .tab-pane.active { display: flex; }
-
-    .bottom-nav {
-      display: flex; align-items: stretch; background: var(--surface);
-      border-top: 1px solid var(--border-soft);
-      padding: 6px 6px calc(6px + var(--safe-bottom)); flex-shrink: 0;
-    }
-    .nav-btn {
-      flex: 1; display: flex; flex-direction: column; align-items: center;
-      justify-content: center; gap: 3px; padding: 6px 2px; border-radius: 10px;
-      color: var(--text-dim); font-size: 10.5px; font-weight: 500; position: relative;
-    }
-    .nav-btn.active { color: var(--accent); background: rgba(217, 119, 6, 0.08); }
-    .nav-badge {
-      position: absolute; top: 3px; right: calc(50% - 17px);
-      background: var(--accent); color: #0d0d0f; font-size: 9.5px;
-      font-weight: 700; min-width: 15px; height: 15px; border-radius: 99px;
-      display: flex; align-items: center; justify-content: center; padding: 0 4px;
-    }
-
-    /* ---------- CARDS & LISTS ---------- */
-    .card {
-      background: var(--surface); border: 1px solid var(--border-soft);
-      border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px;
-    }
-    .card-flat {
-      background: var(--surface-2); border: 1px solid var(--border-soft);
-      border-radius: var(--radius-sm); padding: 11px 12px;
-    }
-    .label {
-      font-size: 11px; font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.6px; color: var(--text-dim);
-    }
-    .pill {
-      display: inline-flex; align-items: center; gap: 4px;
-      padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 500;
-      background: var(--surface-3); color: var(--text-muted); border: 1px solid var(--border);
-    }
-    .pill.amber { background: var(--accent-soft); color: #fbbf24; border-color: rgba(217,119,6,.3); }
-    .pill.green { background: var(--ok-soft); color: #86efac; border-color: rgba(34,197,94,.3); }
-    .pill.indigo { background: var(--indigo-soft); color: #a5b4fc; border-color: rgba(99,102,241,.35); }
-    .pill.red { background: var(--danger-soft); color: #fca5a5; border-color: rgba(239,68,68,.3); }
-
-    .avatar {
-      width: 42px; height: 42px; border-radius: 13px;
-      background: var(--surface-3); border: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 650; font-size: 15px; color: var(--text); flex-shrink: 0;
-      position: relative;
-    }
-    .avatar.sm { width: 34px; height: 34px; border-radius: 10px; font-size: 13px; }
-    .avatar.lg { width: 58px; height: 58px; border-radius: 16px; font-size: 22px; }
-    .avatar-dot {
-      position: absolute; bottom: -2px; right: -2px; width: 11px; height: 11px;
-      border-radius: 50%; background: var(--ok); border: 2px solid var(--bg);
-    }
-
-    .room-item {
-      display: flex; align-items: center; gap: 11px; padding: 11px 12px;
-      border-radius: var(--radius); background: var(--surface);
-      border: 1px solid var(--border-soft); text-align: left; width: 100%;
-    }
-    .room-item:active { background: var(--surface-2); }
-
-    /* ---------- STORY RINGS ---------- */
-    .story-strip {
-      display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 8px;
-      scrollbar-width: none;
-    }
-    .story-strip::-webkit-scrollbar { display: none; }
-    .story-bubble {
-      display: flex; flex-direction: column; align-items: center; gap: 5px;
-      flex-shrink: 0; width: 64px;
-    }
-    .story-ring {
-      width: 58px; height: 58px; border-radius: 18px; padding: 2.5px;
-      background: var(--border); display: flex; align-items: center; justify-content: center;
-    }
-    .story-ring.public { background: var(--accent); }
-    .story-ring.close { background: var(--ok); }
-    .story-ring.selected { background: var(--indigo); }
-    .story-ring.seen { background: var(--surface-3); }
-    .story-ring-in {
-      width: 100%; height: 100%; border-radius: 15px; background: var(--surface-2);
-      border: 2px solid var(--bg); display: flex; align-items: center; justify-content: center;
-      font-weight: 650; font-size: 16px; overflow: hidden;
-    }
-    .story-ring-in img { width: 100%; height: 100%; object-fit: cover; }
-
-    /* ---------- ROOM CHAT SCREEN ---------- */
-    #view-room {
-      position: absolute; inset: 0; background: var(--room-bg); z-index: 30;
-      display: flex; flex-direction: column;
-    }
-    .room-hdr {
-      padding: calc(10px + var(--safe-top)) 10px 10px;
-      background: var(--surface); border-bottom: 1px solid var(--border-soft);
-      display: flex; align-items: center; gap: 8px; flex-shrink: 0;
-    }
-    .msg-list {
-      flex: 1; overflow-y: auto; padding: 14px 12px;
-      display: flex; flex-direction: column; gap: 8px;
-      background: var(--room-bg);
-    }
-    .msg-wrap { display: flex; flex-direction: column; max-width: 82%; }
-    .msg-wrap.me { align-self: flex-end; align-items: flex-end; }
-    .msg-wrap.them { align-self: flex-start; align-items: flex-start; }
-    .msg-wrap.sys { align-self: center; max-width: 92%; align-items: center; }
-    .msg-sender { font-size: 10.5px; color: var(--text-dim); margin: 0 4px 2px; }
-    .msg-bubble {
-      padding: 9px 12px; border-radius: 14px; font-size: 13.8px; line-height: 1.4;
-      background: var(--room-in); border: 1px solid var(--border-soft);
-      word-break: break-word; position: relative;
-    }
-    .msg-wrap.me .msg-bubble {
-      background: var(--room-out); border-color: var(--room-out-border);
-      border-bottom-right-radius: 4px;
-    }
-    .msg-wrap.them .msg-bubble { border-bottom-left-radius: 4px; }
-    .msg-meta {
-      display: flex; align-items: center; gap: 5px; font-size: 10px;
-      color: var(--text-dim); margin: 2px 4px 0;
-    }
-    .msg-img {
-      max-width: 220px; max-height: 260px; border-radius: 10px; display: block;
-      margin-bottom: 4px; object-fit: cover; border: 1px solid var(--border);
-    }
-    .sys-pill {
-      font-size: 11px; color: var(--text-muted); background: var(--surface-2);
-      border: 1px solid var(--border-soft); padding: 4px 11px; border-radius: 99px;
-      display: inline-flex; align-items: center; gap: 5px;
-    }
-    .snap-pill {
-      display: flex; align-items: center; gap: 9px; padding: 10px 13px;
-      border-radius: 12px; background: #1e1826; border: 1px solid rgba(168, 85, 247, 0.35);
-      color: #e9d5ff; min-width: 175px; cursor: pointer; user-select: none;
-    }
-    .snap-pill.burned {
-      background: var(--surface-2); border-color: var(--border-soft); color: var(--text-dim); cursor: default;
-    }
-    .react-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-    .react-chip {
-      font-size: 10.5px; padding: 1px 6px; border-radius: 99px;
-      background: var(--surface-2); border: 1px solid var(--border); color: var(--text-muted);
-    }
-    .react-chip.mine { border-color: var(--room-accent); color: var(--text); }
-
-    .composer {
-      padding: 8px 10px calc(10px + var(--safe-bottom));
-      background: var(--surface); border-top: 1px solid var(--border-soft);
-      display: flex; align-items: flex-end; gap: 6px; flex-shrink: 0;
-    }
-    .composer textarea {
-      min-height: 38px; max-height: 110px; padding: 9px 12px;
-      border-radius: 18px; line-height: 1.3; font-size: 13.8px;
-    }
-    .send-btn {
-      width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
-      background: var(--room-accent); color: #0d0d0f;
-      display: flex; align-items: center; justify-content: center;
-    }
-
-    /* ---------- MODALS / SHEETS ---------- */
-    .modal-bg {
-      position: absolute; inset: 0; background: rgba(0,0,0,0.72);
-      z-index: 60; display: flex; align-items: flex-end; justify-content: center;
-      backdrop-filter: blur(4px);
-    }
-    .modal-bg.center { align-items: center; padding: 18px; }
-    .sheet {
-      width: 100%; max-height: 90dvh; background: var(--surface);
-      border-top: 1px solid var(--border); border-radius: 18px 18px 0 0;
-      padding: 16px 16px calc(20px + var(--safe-bottom));
-      overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
-    }
-    .modal-bg.center .sheet { border-radius: 18px; border: 1px solid var(--border); max-width: 400px; }
-    .sheet-handle { width: 38px; height: 4px; border-radius: 99px; background: var(--border); margin: 0 auto 2px; }
-
-    /* ---------- FULLSCREEN VIEWERS (STORY / SNAP / CAMERA) ---------- */
-    .full-overlay {
-      position: absolute; inset: 0; background: #070709; z-index: 70;
-      display: flex; flex-direction: column; user-select: none;
-    }
-    .progress-track {
-      height: 3px; background: rgba(255,255,255,0.2); border-radius: 99px; overflow: hidden; flex: 1;
-    }
-    .progress-fill { height: 100%; background: #fff; width: 0%; transition: width .1s linear; }
-    #cam-video { width: 100%; height: 100%; object-fit: cover; background: #000; }
-
-    /* ---------- TOAST ---------- */
-    #toast {
-      position: fixed; top: calc(14px + var(--safe-top)); left: 50%;
-      transform: translateX(-50%) translateY(-16px);
-      background: #1f1f26; border: 1px solid var(--border);
-      color: var(--text); padding: 9px 15px; border-radius: 99px;
-      font-size: 12.5px; font-weight: 500; z-index: 9998;
-      opacity: 0; pointer-events: none; transition: all .18s;
-      max-width: 90vw; text-align: center; box-shadow: 0 10px 28px rgba(0,0,0,0.5);
-    }
-    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-    /* ---------- TOGGLE SWITCH ---------- */
-    .toggle {
-      width: 42px; height: 24px; border-radius: 99px; background: var(--surface-3);
-      border: 1px solid var(--border); position: relative; flex-shrink: 0;
-      transition: background .15s;
-    }
-    .toggle::after {
-      content: ""; position: absolute; top: 2px; left: 2px;
-      width: 18px; height: 18px; border-radius: 50%; background: #a1a1aa;
-      transition: transform .15s, background .15s;
-    }
-    .toggle.on { background: var(--accent-soft); border-color: rgba(217,119,6,.5); }
-    .toggle.on::after { transform: translateX(18px); background: var(--accent); }
-
-    /* ---------- THEME SWATCH ---------- */
-    .theme-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .theme-card {
-      padding: 10px; border-radius: 11px; border: 1px solid var(--border);
-      background: var(--surface-2); display: flex; align-items: center; gap: 9px;
-    }
-    .theme-card.active { border-color: var(--accent); }
-    .theme-swatch { width: 24px; height: 24px; border-radius: 7px; border: 1px solid rgba(255,255,255,.15); flex-shrink: 0; }
-
-    /* ---------- BLOCKED BANNER ---------- */
-    #view-blocked {
-      position: absolute; inset: 0; background: var(--bg); z-index: 44;
-      padding: calc(24px + var(--safe-top)) 20px calc(24px + var(--safe-bottom));
-      display: flex; flex-direction: column; justify-content: center; gap: 14px;
-    }
-
-    @keyframes pulseRing {
-      0% { box-shadow: 0 0 0 0 rgba(217,119,6,0.55); }
-      100% { box-shadow: 0 0 0 26px rgba(217,119,6,0); }
-    }
-    .pulse-hit { animation: pulseRing .65s ease-out; }
-  </style>
-</head>
-<body>
-<div class="app-shell" id="app-shell">
-
-  <!-- TOAST -->
-  <div id="toast"></div>
-
-  <!-- PRIVACY BLUR CURTAIN -->
-  <div id="blur-curtain" class="hidden">Paused</div>
-
-  <!-- CANARY WATERMARK OVERLAY (only active inside vault when enabled) -->
-  <div id="canary-layer" class="hidden"></div>
-
-  <!-- 1. STEALTH CALCULATOR DISGUISE -->
-  <div id="view-calc">
-    <div class="calc-display">
-      <div class="calc-expr" id="calc-expr"></div>
-      <div class="calc-val" id="calc-val">0</div>
-    </div>
-    <div class="calc-grid">
-      <button class="c-btn fn" data-k="AC">AC</button>
-      <button class="c-btn fn" data-k="NEG">±</button>
-      <button class="c-btn fn" data-k="PCT">%</button>
-      <button class="c-btn op" data-k="÷">÷</button>
-
-      <button class="c-btn" data-k="7">7</button>
-      <button class="c-btn" data-k="8">8</button>
-      <button class="c-btn" data-k="9">9</button>
-      <button class="c-btn op" data-k="×">×</button>
-
-      <button class="c-btn" data-k="4">4</button>
-      <button class="c-btn" data-k="5">5</button>
-      <button class="c-btn" data-k="6">6</button>
-      <button class="c-btn op" data-k="−">−</button>
-
-      <button class="c-btn" data-k="1">1</button>
-      <button class="c-btn" data-k="2">2</button>
-      <button class="c-btn" data-k="3">3</button>
-      <button class="c-btn op" data-k="+">+</button>
-
-      <button class="c-btn zero" data-k="0">0</button>
-      <button class="c-btn" data-k=".">.</button>
-      <button class="c-btn eq" data-k="=" id="calc-eq">=</button>
-    </div>
-  </div>
-
-  <!-- 2. DECOY VAULT (Study Notes + Converter — triggered by Decoy PIN 1379) -->
-  <div id="view-decoy" class="hidden">
-    <div class="decoy-hdr">
-      <div>
-        <div style="font-weight:650;font-size:15px">Quick Notes</div>
-        <div class="dim" style="font-size:11px">Offline scratchpad & unit tool</div>
-      </div>
-      <button class="icon-btn" onclick="lockToCalc()" title="Close">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
-    </div>
-    <div class="decoy-body">
-      <div class="card">
-        <div class="label">Unit Converter</div>
-        <div class="row">
-          <input type="number" id="decoy-num" value="10" oninput="calcDecoyUnit()" />
-          <select id="decoy-unit" onchange="calcDecoyUnit()" style="width:auto">
-            <option value="km_mi">km → mi</option>
-            <option value="c_f">°C → °F</option>
-            <option value="kg_lb">kg → lb</option>
-            <option value="sqft_sqm">sqft → sqm</option>
-          </select>
-        </div>
-        <div class="card-flat row-between">
-          <span class="muted" style="font-size:12px">Result</span>
-          <strong class="mono" id="decoy-out">6.214 mi</strong>
-        </div>
-      </div>
-      <div class="card">
-        <div class="label">Formulas</div>
-        <div class="card-flat col" style="gap:4px;font-size:12.5px">
-          <div><span class="mono" style="color:#fbbf24">a² - b²</span> = (a - b)(a + b)</div>
-          <div><span class="mono" style="color:#fbbf24">V</span> = πr²h &nbsp;|&nbsp; <span class="mono" style="color:#fbbf24">SA</span> = 2πr(h + r)</div>
-          <div><span class="mono" style="color:#fbbf24">x</span> = (−b ± √(b² − 4ac)) / 2a</div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="row-between">
-          <div class="label">Scratchpad</div>
-          <button class="btn btn-sm" onclick="saveDecoyNote()">Save</button>
-        </div>
-        <textarea id="decoy-note" rows="5" placeholder="Jot down homework, grocery list, or reminders..."></textarea>
-      </div>
-    </div>
-  </div>
-
-  <!-- 3. AUTH / ONBOARDING -->
-  <div id="view-auth" class="hidden">
-    <div class="col" style="gap:16px">
-      <div class="row-between">
-        <div>
-          <div style="font-size:20px;font-weight:700;letter-spacing:-0.3px">Private Space</div>
-          <div class="muted" style="font-size:12.5px;margin-top:2px">Encrypted rooms with a unique handle</div>
-        </div>
-        <button class="icon-btn" onclick="lockToCalc()" title="Lock">
-          <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        </button>
-      </div>
-
-      <div class="auth-card">
-        <div class="seg-tabs">
-          <button class="seg-tab active" id="auth-tab-in" onclick="switchAuthTab('in')">Sign In</button>
-          <button class="seg-tab" id="auth-tab-up" onclick="switchAuthTab('up')">Create Account</button>
-        </div>
-
-        <div id="auth-name-wrap" class="col hidden" style="gap:5px">
-          <div class="label">Display Name</div>
-          <input id="auth-name" type="text" maxlength="24" placeholder="e.g. Adnan" autocomplete="name" />
-        </div>
-
-        <div class="col" style="gap:5px">
-          <div class="label">Gmail Address</div>
-          <input id="auth-email" type="email" placeholder="you@gmail.com" autocomplete="email" />
-        </div>
-
-        <div class="col" style="gap:5px">
-          <div class="label">Vault Password</div>
-          <input id="auth-pass" type="password" placeholder="Min 4 characters" autocomplete="current-password" />
-        </div>
-
-        <div id="auth-err" class="hidden" style="color:#fca5a5;font-size:12.5px;background:var(--danger-soft);padding:8px 10px;border-radius:8px;border:1px solid rgba(239,68,68,.3)"></div>
-
-        <button class="btn btn-primary btn-full" id="auth-submit" onclick="handleAuth()">Sign In</button>
-
-        <div class="row-between dim" style="font-size:11.5px">
-          <span class="row" style="gap:6px"><span class="sync-dot" id="auth-sync-dot"></span><span id="auth-sync-lbl">Connecting...</span></span>
-          <span>AES-256-GCM E2EE</span>
-        </div>
-      </div>
-
-      <div class="dim" style="font-size:11.5px;text-align:center;line-height:1.5">
-        Your calculator PIN stays separate from your account password.<br/>
-        Default unlock: <span class="mono">2580 =</span> &nbsp;·&nbsp; Decoy: <span class="mono">1379 =</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- 4. BLOCKED / SUSPENDED / MAINTENANCE OVERLAY -->
-  <div id="view-blocked" class="hidden">
-    <div class="auth-card" style="gap:12px">
-      <div class="row" style="gap:10px">
-        <div class="avatar sm" style="background:var(--danger-soft);color:#fca5a5;border-color:rgba(239,68,68,.35)">
-          <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>
-        </div>
-        <div>
-          <div style="font-weight:700;font-size:16px" id="blk-title">Account Restricted</div>
-          <div class="dim" style="font-size:12px" id="blk-sub">Action enforced by administrator</div>
-        </div>
-      </div>
-      <div class="card-flat" id="blk-reason" style="font-size:13px;line-height:1.45"></div>
-      <div class="row-between dim" style="font-size:12px" id="blk-meta"></div>
-      <div class="col" style="gap:8px;margin-top:4px">
-        <button class="btn btn-primary btn-full" onclick="openSupportModal()">Open Support Appeal</button>
-        <button class="btn btn-full" onclick="refreshAll(true)">Check Status Again</button>
-        <div class="row">
-          <button class="btn grow" onclick="signOut()">Sign Out</button>
-          <button class="btn grow" onclick="lockToCalc()">Lock</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 5. MAIN VAULT -->
-  <div id="view-vault" class="hidden">
-    <div class="top-bar">
-      <div class="row" style="gap:9px;min-width:0">
-        <span class="sync-dot" id="sync-dot" title="Sync status"></span>
-        <div class="col" style="gap:0;min-width:0">
-          <span class="brand-title truncate" id="top-title">Chats</span>
-          <span class="dim mono truncate" style="font-size:10.5px" id="top-addr"></span>
-        </div>
-      </div>
-      <div class="row" style="gap:4px">
-        <button class="icon-btn" onclick="openSupportModal()" title="Support Chat">
-          <svg class="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9 9h6M9 13h3"/></svg>
-        </button>
-        <button class="icon-btn" onclick="refreshAll(true)" title="Sync now">
-          <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-        </button>
-        <button class="icon-btn" onclick="lockToCalc()" title="Panic Lock (Esc)">
-          <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        </button>
-      </div>
-    </div>
-
-    <div class="announcement-bar hidden" id="ann-bar">
-      <span id="ann-text" class="grow"></span>
-      <button onclick="dismissAnn()" style="color:#fbbf24;font-weight:700;padding:0 4px">×</button>
-    </div>
-
-    <div class="main-scroll">
-      <!-- TAB: CHATS -->
-      <div class="tab-pane active" id="pane-chats">
-        <div class="row" style="gap:8px">
-          <input id="chat-search" placeholder="Search room or @address..." oninput="renderRooms()" class="grow" />
-          <button class="btn btn-primary btn-sm" style="height:38px;padding:0 12px" onclick="openNewRoomSheet()">+ New</button>
-        </div>
-
-        <div id="story-mini-strip" class="story-strip"></div>
-
-        <div class="label">Rooms & Direct Messages</div>
-        <div id="room-list" class="col" style="gap:8px"></div>
-      </div>
-
-      <!-- TAB: STORIES -->
-      <div class="tab-pane" id="pane-stories">
-        <div class="row-between">
-          <div>
-            <div style="font-weight:650;font-size:15px">24-Hour Stories</div>
-            <div class="dim" style="font-size:11.5px">Public, Close Friends, or Selected only</div>
-          </div>
-          <button class="btn btn-primary btn-sm" onclick="openCreateStorySheet()">+ Story</button>
-        </div>
-        <div class="row" style="gap:6px;flex-wrap:wrap">
-          <span class="pill amber">Public</span>
-          <span class="pill green">Close Friends</span>
-          <span class="pill indigo">Selected Only</span>
-        </div>
-        <div id="stories-feed" class="col" style="gap:10px"></div>
-      </div>
-
-      <!-- TAB: DEAD-DROP -->
-      <div class="tab-pane" id="pane-drop">
-        <div class="card">
-          <div class="row-between">
-            <div>
-              <div style="font-weight:650;font-size:15px">Dead-Drop Inbox</div>
-              <div class="dim" style="font-size:12px">One-time sealed note. Burns instantly once opened.</div>
-            </div>
-            <span class="pill amber">E2EE</span>
-          </div>
-          <textarea id="drop-msg" rows="3" placeholder="Write a secret note, password, or confession..."></textarea>
-          <div class="row">
-            <select id="drop-ttl" class="grow">
-              <option value="86400000">Expire in 24 hours</option>
-              <option value="3600000">Expire in 1 hour</option>
-              <option value="600000">Expire in 10 min</option>
-            </select>
-            <button class="btn btn-primary" onclick="createDeadDrop()">Seal Drop</button>
-          </div>
-          <div id="drop-created" class="card-flat hidden row-between">
-            <div>
-              <div class="dim" style="font-size:11px">Drop Code (share privately)</div>
-              <div class="mono" style="font-size:18px;font-weight:700;color:#fbbf24" id="drop-code-out"></div>
-            </div>
-            <button class="btn btn-sm" onclick="copyText(S.lastDropCode)">Copy</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="label">Open a Sealed Drop</div>
-          <div class="row">
-            <input id="drop-open-code" class="mono" placeholder="Enter 6-char code" style="text-transform:uppercase" />
-            <button class="btn btn-ok" onclick="openDeadDrop()">Open & Burn</button>
-          </div>
-          <div id="drop-opened-box" class="card-flat hidden col" style="gap:6px;border-color:rgba(217,119,6,.4)">
-            <div class="row-between">
-              <span class="pill red">BURNED FROM SERVER</span>
-              <span class="dim" style="font-size:11px" id="drop-from"></span>
-            </div>
-            <div id="drop-opened-text" style="font-size:13.5px;line-height:1.45;white-space:pre-wrap"></div>
-          </div>
-        </div>
-
-        <div class="label">Your Sent Drops</div>
-        <div id="drop-history" class="col" style="gap:8px"></div>
-      </div>
-
-      <!-- TAB: GAMES -->
-      <div class="tab-pane" id="pane-games">
-        <div id="games-locked-view" class="card" style="text-align:center;padding:30px 18px;gap:12px">
-          <div class="avatar lg" style="margin:0 auto;background:var(--surface-2);color:var(--accent)">
-            <svg class="ic ic-lg" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </div>
-          <div style="font-size:17px;font-weight:700">Games Vault Locked</div>
-          <div class="muted" style="font-size:13px;line-height:1.5">
-            Mini-games are currently locked by the admin panel. Once unlocked, Roast Roulette & Word Bomb appear here automatically.
-          </div>
-          <button class="btn btn-sm" style="align-self:center" onclick="refreshAll(true)">Check Unlock Status</button>
-        </div>
-
-        <div id="games-unlocked-view" class="col hidden" style="gap:12px">
-          <div class="row-between">
-            <div>
-              <div style="font-weight:650;font-size:15px">Mini-Games</div>
-              <div class="dim" style="font-size:11.5px">Pass & play squad games</div>
-            </div>
-            <span class="pill green">Unlocked</span>
-          </div>
-
-          <!-- Game 1: Roast Roulette -->
-          <div class="card">
-            <div class="row-between">
-              <div style="font-weight:600">Roast Roulette / Truth & Dare</div>
-              <span class="pill amber">Chaotic</span>
-            </div>
-            <input id="rr-names" placeholder="Comma separated names (e.g. Ali, Sam, Raj)" />
-            <div class="card-flat" id="rr-out" style="min-height:60px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13.5px;color:var(--text-muted)">
-              Add names and spin for a prompt
-            </div>
-            <div class="row">
-              <button class="btn btn-primary grow" onclick="spinRoast('truth')">Truth</button>
-              <button class="btn grow" onclick="spinRoast('dare')">Dare</button>
-              <button class="btn grow" onclick="spinRoast('roast')">Roast</button>
-            </div>
-          </div>
-
-          <!-- Game 2: Word Bomb -->
-          <div class="card">
-            <div class="row-between">
-              <div style="font-weight:600">Rapid Word Bomb</div>
-              <span class="pill mono" id="wb-timer">10s</span>
-            </div>
-            <div class="card-flat" style="text-align:center;padding:16px">
-              <div class="dim" style="font-size:11px">Say a word containing</div>
-              <div style="font-size:34px;font-weight:800;letter-spacing:4px;color:var(--accent);margin-top:4px" id="wb-syll">---</div>
-            </div>
-            <div class="row">
-              <button class="btn btn-primary grow" onclick="startWordBomb()">Next Bomb</button>
-              <button class="btn" onclick="stopWordBomb()">Stop</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB: PROFILE -->
-      <div class="tab-pane" id="pane-profile">
-        <div class="card">
-          <div class="row" style="gap:12px">
-            <div class="avatar lg" id="prof-av">U</div>
-            <div class="grow" style="min-width:0">
-              <div style="font-weight:700;font-size:16px" class="truncate" id="prof-name"></div>
-              <div class="mono" style="color:var(--accent);font-size:13px" id="prof-addr"></div>
-              <div class="dim truncate" style="font-size:11.5px" id="prof-email"></div>
-            </div>
-          </div>
-          <div class="row" style="gap:8px">
-            <button class="btn btn-sm grow" onclick="copyText(S.me.addr)">Copy Address</button>
-            <button class="btn btn-primary btn-sm grow" onclick="exportIdPassPng()">Export ID Pass</button>
-          </div>
-        </div>
-
-        <!-- Chameleon Dual Identity -->
-        <div class="card">
-          <div class="row-between">
-            <div class="label">Chameleon Dual-Identity</div>
-            <div class="seg-tabs" style="width:160px">
-              <button class="seg-tab active" style="padding:4px;font-size:11px" id="prev-stranger" onclick="previewDual('stranger')">Stranger</button>
-              <button class="seg-tab" style="padding:4px;font-size:11px" id="prev-close" onclick="previewDual('close')">Close</button>
-            </div>
-          </div>
-          <div class="card-flat row" style="gap:10px" id="dual-preview-box"></div>
-          <div class="col" style="gap:6px">
-            <div class="dim" style="font-size:11px">Public Mask (seen by strangers)</div>
-            <input id="pf-mask-name" placeholder="Low-key mask name" />
-            <input id="pf-mask-bio" placeholder="Short mask bio" />
-          </div>
-          <div class="col" style="gap:6px">
-            <div class="dim" style="font-size:11px">Inner Circle Face (seen by Close Friends)</div>
-            <input id="pf-inner-name" placeholder="Real / close name" />
-            <input id="pf-inner-bio" placeholder="Inner bio or mood" />
-            <input id="pf-ig" placeholder="Instagram @handle (optional)" />
-          </div>
-          <button class="btn btn-primary btn-sm" onclick="saveProfile()">Save Identity</button>
-        </div>
-
-        <!-- Close Friends Manager -->
-        <div class="card">
-          <div class="label">Close Friends Circle</div>
-          <div class="row">
-            <input id="cf-input" placeholder="Special Address (e.g. sam#1234)" class="grow" />
-            <button class="btn btn-ok btn-sm" onclick="addCloseFriend()">Add</button>
-          </div>
-          <div id="cf-list" class="row" style="flex-wrap:wrap;gap:6px"></div>
-        </div>
-
-        <!-- Three-PIN Duress Security -->
-        <div class="card">
-          <div class="label">Three-PIN Duress Security</div>
-          <div class="col" style="gap:6px">
-            <div class="row"><span class="muted" style="width:110px;font-size:12px">Real Vault PIN</span><input id="pin-real" class="mono" placeholder="2580" /></div>
-            <div class="row"><span class="muted" style="width:110px;font-size:12px">Decoy Vault PIN</span><input id="pin-decoy" class="mono" placeholder="1379" /></div>
-            <div class="row"><span class="muted" style="width:110px;font-size:12px">Self-Wipe PIN</span><input id="pin-wipe" class="mono" placeholder="Optional (blank = off)" /></div>
-            <div class="row"><span class="muted" style="width:110px;font-size:12px">Auto-Lock</span>
-              <select id="auto-lock-sel">
-                <option value="0">Off</option>
-                <option value="60000">1 minute idle</option>
-                <option value="300000">5 minutes idle</option>
-                <option value="900000">15 minutes idle</option>
-              </select>
-            </div>
-          </div>
-          <button class="btn btn-sm" onclick="savePins()">Save Security Settings</button>
-        </div>
-
-        <!-- Ghost Controls -->
-        <div class="card">
-          <div class="label">Zero-Trace Ghost Controls</div>
-          <div class="row-between"><span>Hide Online Status</span><button class="toggle" id="tg-online" onclick="toggleGhost('hideOnline')"></button></div>
-          <div class="row-between"><span>Disable Read Receipts</span><button class="toggle" id="tg-read" onclick="toggleGhost('hideRead')"></button></div>
-          <div class="row-between"><span>Canary Screenshot Watermark</span><button class="toggle" id="tg-canary" onclick="toggleGhost('canary')"></button></div>
-          <div class="row-between"><span>Privacy Blur on App Switch</span><button class="toggle" id="tg-blur" onclick="toggleGhost('blurGuard')"></button></div>
-        </div>
-
-        <!-- Backend & Media Sync -->
-        <div class="card">
-          <div class="row-between">
-            <div class="label">Sync & Media Backend</div>
-            <span class="pill green" id="prof-sync-pill">Connected</span>
-          </div>
-          <div class="dim" style="font-size:11.5px">Firebase RTDB is pre-wired. Cloudinary is optional (compressed inline media works automatically without it).</div>
-          <input id="cfg-fb" class="mono" style="font-size:11.5px" placeholder="https://your-project-default-rtdb.firebasedatabase.app" />
-          <div class="row">
-            <input id="cfg-cl-name" placeholder="Cloudinary Cloud Name" />
-            <input id="cfg-cl-preset" placeholder="Unsigned Preset" />
-          </div>
-          <button class="btn btn-sm" onclick="saveBackendCfg()">Save & Reconnect</button>
-        </div>
-
-        <div class="row">
-          <button class="btn grow" onclick="openSupportModal()">Support Chat</button>
-          <button class="btn btn-danger grow" onclick="signOut()">Sign Out</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- BOTTOM NAV -->
-    <nav class="bottom-nav">
-      <button class="nav-btn active" data-tab="chats" onclick="switchTab('chats')">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        <span>Chats</span>
-      </button>
-      <button class="nav-btn" data-tab="stories" onclick="switchTab('stories')">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
-        <span>Stories</span>
-      </button>
-      <button class="nav-btn" data-tab="drop" onclick="switchTab('drop')">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-        <span>Drop</span>
-      </button>
-      <button class="nav-btn" data-tab="games" onclick="switchTab('games')">
-        <svg class="ic" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M17 13h.01"/></svg>
-        <span>Games</span>
-      </button>
-      <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
-        <span>Profile</span>
-      </button>
-    </nav>
-  </div>
-
-  <!-- 6. ROOM CHAT FULLSCREEN VIEW -->
-  <div id="view-room" class="hidden">
-    <div class="room-hdr">
-      <button class="icon-btn" onclick="closeRoom()">
-        <svg class="ic" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
-      </button>
-      <div class="avatar sm" id="rm-av">G</div>
-      <div class="grow" style="min-width:0" onclick="openRoomSettings()">
-        <div class="row" style="gap:5px">
-          <strong class="truncate" style="font-size:14.5px" id="rm-name">General Lounge</strong>
-          <svg class="ic ic-xs" style="color:var(--ok)" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        </div>
-        <div class="dim truncate" style="font-size:11px" id="rm-sub">E2EE · Code 100001</div>
-      </div>
-      <button class="icon-btn" id="btn-pulse" onclick="sendPulsePing()" title="Silent Pulse Ping">
-        <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>
-      </button>
-      <button class="icon-btn" onclick="openRoomSettings()" title="Theme & E2EE">
-        <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      </button>
-    </div>
-
-    <div class="msg-list" id="msg-list"></div>
-
-    <div class="composer">
-      <button class="icon-btn" onclick="openSnapCamera()" title="Send Snap">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-      </button>
-      <label class="icon-btn" title="Send Photo">
-        <input type="file" accept="image/*" class="hidden" onchange="sendRoomPhoto(event)" />
-        <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-      </label>
-      <textarea id="msg-input" rows="1" placeholder="Encrypted message..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendRoomMsg();}"></textarea>
-      <button class="send-btn" onclick="sendRoomMsg()" title="Send">
-        <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4 20-7z"/></svg>
-      </button>
-    </div>
-  </div>
-
-  <!-- 7. MODALS -->
-  <div id="modal-root" class="hidden"></div>
-
-  <!-- 8. FULLSCREEN SNAP CAMERA / VIEWER / STORY VIEWER -->
-  <div id="overlay-root" class="hidden"></div>
-</div>
-
-<script>
-(() => {
-  'use strict';
-
-  // ---------------- DEFAULT BACKEND SEED (PRE-WIRED) ----------------
-  const DEFAULT_FB_URL = "https://quick-calc-app-default-rtdb.asia-southeast1.firebasedatabase.app";
-  const ROOM_THEMES = {
-    obsidian: { name: 'Obsidian', bg: '#0d0d0f', in: '#1a1a21', out: '#2b2014', border: 'rgba(217,119,6,0.42)', accent: '#d97706', swatch: '#d97706' },
-    amber:    { name: 'Amber Dusk', bg: '#120e0b', in: '#211a14', out: '#3b2412', border: 'rgba(245,158,11,0.45)', accent: '#f59e0b', swatch: '#b45309' },
-    pine:     { name: 'Deep Pine', bg: '#0b100e', in: '#141f1b', out: '#183329', border: 'rgba(34,197,94,0.38)', accent: '#22c55e', swatch: '#15803d' },
-    slate:    { name: 'Midnight Slate', bg: '#0b0e14', in: '#151c27', out: '#1d2d44', border: 'rgba(99,102,241,0.42)', accent: '#6366f1', swatch: '#4338ca' },
-    burgundy: { name: 'Burgundy Noir', bg: '#120b0e', in: '#21151a', out: '#3a1826', border: 'rgba(244,63,94,0.4)', accent: '#f43f5e', swatch: '#9f1239' },
-    mono:     { name: 'Graphite Mono', bg: '#0c0c0c', in: '#1a1a1a', out: '#2d2d2d', border: 'rgba(212,212,216,0.32)', accent: '#e4e4e7', swatch: '#52525b' }
-  };
-
-  const ROAST_PROMPTS = {
-    truth: [
-      "{name}: What is the most embarrassing chat you deleted before anyone saw?",
-      "{name}: Who in this room would you trust with your unlocked phone for 10 minutes?",
-      "{name}: What is one white lie you told this week?",
-      "{name}: Last person you stalked online without meaning to?",
-      "{name}: Honest rating of your screen time today — guilty or proud?"
-    ],
-    dare: [
-      "{name}: Change your Chameleon Public Mask to something ridiculous for the next 10 minutes.",
-      "{name}: Send a completely dramatic one-line voice-style message in General Lounge.",
-      "{name}: Let the group pick a song lyric as your Inner Circle bio for 24h.",
-      "{name}: Send your last harmless screenshot or explain what it was.",
-      "{name}: Type the next 3 messages using zero vowels."
-    ],
-    roast: [
-      "{name} replies so slow that WhatsApp asks if they are still alive.",
-      "{name} opens the gym app more than the actual gym door.",
-      "{name} still says '5 minutes away' while searching for their left sock.",
-      "{name}'s sleep schedule is a conspiracy theory nobody understands.",
-      "{name} puts 'on airplane mode' just to act mysterious for 2 notifications."
-    ]
-  };
-  const SYLLABLES = ['AN','IN','AR','OR','ST','CH','SH','LA','RO','ME','TE','CO','UN','ER','ES','AL','ON','IT','RE','ED','MA','BA','KA','LI','SA','NE','TR','PL','GR','SP'];
-  const REACTIONS = ['+1', 'fire', 'ok', 'haha', 'heart'];
-
-  // ---------------- STATE ----------------
-  const LS = {
-    get(k, fb = null) {
-      try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; }
-    },
-    set(k, v) {
-      try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
-    },
-    raw(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } }
-  };
-
-  function seedBackend() {
-    let fb = LS.raw('vc_firebase');
-    if (!fb) {
-      localStorage.setItem('vc_firebase', JSON.stringify({ url: DEFAULT_FB_URL }));
-    } else {
-      try {
-        const p = JSON.parse(fb);
-        if (typeof p === 'string' && p.startsWith('http')) {
-          localStorage.setItem('vc_firebase', JSON.stringify({ url: p.replace(/\/+$/, '') }));
-        } else if (!p || !p.url) {
-          localStorage.setItem('vc_firebase', JSON.stringify({ url: DEFAULT_FB_URL }));
-        }
-      } catch {
-        if (fb.startsWith('http')) localStorage.setItem('vc_firebase', JSON.stringify({ url: fb.replace(/\/+$/, '') }));
-        else localStorage.setItem('vc_firebase', JSON.stringify({ url: DEFAULT_FB_URL }));
-      }
-    }
-  }
-  seedBackend();
-
-  function getFbUrl() {
-    const raw = LS.raw('vc_firebase');
-    if (!raw) return DEFAULT_FB_URL;
-    try {
-      const p = JSON.parse(raw);
-      const u = typeof p === 'string' ? p : (p && p.url ? p.url : '');
-      return (u || DEFAULT_FB_URL).replace(/\/+$/, '');
-    } catch { return (raw || DEFAULT_FB_URL).replace(/\/+$/, ''); }
-  }
-  function getCloudinary() {
-    const c = LS.get('vc_cloudinary', { cloudName: '', preset: '' });
-    return { cloudName: (c.cloudName || '').trim(), preset: (c.preset || '').trim() };
-  }
-
-  const S = {
-    unlocked: false,
-    decoy: false,
-    authMode: 'in',
-    tab: 'chats',
-    me: null,
-    users: LS.get('vc_users', {}),
-    rooms: LS.get('vc_rooms', {}),
-    messages: LS.get('vc_messages', {}),
-    config: LS.get('vc_config', { gamesUnlocked: false, maintenance: false, announcement: '', allowSignups: true }),
-    support: LS.get('vc_support', {}),
-    pins: LS.get('vc_pins', { real: '2580', decoy: '1379', wipe: '', autoLockMs: 0 }),
-    ghost: LS.get('vc_ghost', { hideOnline: false, hideRead: false, canary: true, blurGuard: true }),
-    activeRoomId: null,
-    lastDropCode: '',
-    annDismissed: '',
-    pollTimer: null,
-    idleTimer: null,
-    dualMode: 'stranger',
-    wbTimer: null,
-    wbSec: 10,
-    audioCtx: null,
-    audioNodes: null,
-    activeVibe: 'off',
-    camStream: null,
-    camFacing: 'user',
-    camCaptured: null,
-    camSnapMode: 'once',
-    storyDraftMedia: null,
-    storyDraftAudience: 'public',
-    storyDraftSelected: [],
-    storyTimer: null,
-    syncState: 'idle'
-  };
-
-  // ---------------- HELPERS ----------------
-  const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const uidGen = (p) => `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-  const code6 = () => String(Math.floor(100000 + Math.random() * 900000));
-  const dropCode6 = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
-
-  function toast(msg, ms = 2400) {
-    const t = $('toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(t._to); t._to = setTimeout(() => t.classList.remove('show'), ms);
-  }
-  function copyText(txt) {
-    if (!txt) return;
-    navigator.clipboard?.writeText(txt).then(() => toast('Copied: ' + txt)).catch(() => toast(txt));
-  }
-  function fmtTime(ts) {
-    if (!ts) return '';
-    const d = new Date(ts);
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  }
-  function fmtAgo(ts) {
-    if (!ts) return '';
-    const s = Math.floor((Date.now() - ts) / 1000);
-    if (s < 60) return 'now';
-    if (s < 3600) return `${Math.floor(s / 60)}m`;
-    if (s < 86400) return `${Math.floor(s / 3600)}h`;
-    return `${Math.floor(s / 86400)}d`;
-  }
-  function initials(name) {
-    return (String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
-  }
-  function setSyncDot(state, label) {
-    S.syncState = state;
-    const cls = 'sync-dot ' + (state === 'ok' ? 'ok' : state === 'busy' ? 'busy' : state === 'err' ? 'err' : '');
-    const d1 = $('sync-dot'), d2 = $('auth-sync-dot');
-    if (d1) d1.className = cls;
-    if (d2) d2.className = cls;
-    const lbl = $('auth-sync-lbl');
-    if (lbl) lbl.textContent = label || (state === 'ok' ? 'Live Firebase synced' : state === 'busy' ? 'Syncing...' : 'Offline (local mode)');
-    const pill = $('prof-sync-pill');
-    if (pill) {
-      pill.textContent = state === 'ok' ? 'Connected' : state === 'busy' ? 'Syncing' : 'Offline';
-      pill.className = 'pill ' + (state === 'ok' ? 'green' : state === 'busy' ? 'amber' : 'red');
-    }
-  }
-
-  // ---------------- CRYPTO (SHA-256 & AES-GCM E2EE) ----------------
-  const enc = new TextEncoder(), dec = new TextDecoder();
-  const toB64 = (buf) => {
-    const bytes = new Uint8Array(buf); let s = '';
-    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
-    return btoa(s);
-  };
-  const fromB64 = (b64) => {
-    const bin = atob(b64), out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  };
-  async function sha256(str) {
-    if (window.crypto && crypto.subtle) {
-      const h = await crypto.subtle.digest('SHA-256', enc.encode(str));
-      return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-    let h = 2166136261;
-    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return 'fb_' + (h >>> 0).toString(16);
-  }
-  const keyCache = {};
-  async function deriveRoomKey(secretStr, saltStr = 'vc-salt-v1') {
-    const ck = secretStr + '|' + saltStr;
-    if (keyCache[ck]) return keyCache[ck];
-    const mat = await crypto.subtle.importKey('raw', enc.encode(secretStr), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: enc.encode(saltStr), iterations: 60000, hash: 'SHA-256' },
-      mat, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
-    );
-    keyCache[ck] = key;
-    return key;
-  }
-  async function encryptPayload(plain, secretStr, saltStr = 'vc-salt-v1') {
-    if (!(window.crypto && crypto.subtle)) return 'plain:' + btoa(unescape(encodeURIComponent(plain)));
-    const key = await deriveRoomKey(secretStr, saltStr);
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plain));
-    return `v1:${toB64(iv)}:${toB64(ct)}`;
-  }
-  async function decryptPayload(blob, secretStr, saltStr = 'vc-salt-v1') {
-    if (!blob) return '';
-    if (blob.startsWith('plain:')) {
-      try { return decodeURIComponent(escape(atob(blob.slice(6)))); } catch { return '[Unreadable]'; }
-    }
-    if (!blob.startsWith('v1:')) return blob;
-    try {
-      const [, ivB64, ctB64] = blob.split(':');
-      const key = await deriveRoomKey(secretStr, saltStr);
-      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(ivB64) }, key, fromB64(ctB64));
-      return dec.decode(pt);
-    } catch { return '[Encrypted — wrong key]'; }
-  }
-
-  // ---------------- FIREBASE RTDB REST ----------------
-  async function fbReq(path, method = 'GET', body = null) {
-    const base = getFbUrl();
-    if (!base) return null;
-    const opts = { method, headers: { 'Content-Type': 'application/json' } };
-    if (body !== null) opts.body = JSON.stringify(body);
-    const res = await fetch(`${base}/${path}.json`, opts);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    return await res.json();
-  }
-
-  // Safe local cache writer
-  function persistLocal() {
-    LS.set('vc_users', S.users);
-    LS.set('vc_rooms', S.rooms);
-    LS.set('vc_messages', S.messages);
-    LS.set('vc_config', S.config);
-    LS.set('vc_support', S.support);
-  }
-
-  async function ensureLobby() {
-    if (!S.rooms.r_lobby) {
-      const lobby = {
-        id: 'r_lobby', name: 'General Lounge', code: '100001', type: 'group',
-        theme: 'obsidian', disappearMs: 0, createdBy: 'system', createdAt: Date.now(),
-        salt: 'lobby-e2ee-v1', members: [], lastMsgAt: 0, lastMsgPreview: 'Open group room for testing'
-      };
-      S.rooms.r_lobby = lobby;
-      try {
-        const remote = await fbReq('vc_rooms/r_lobby', 'GET');
-        if (!remote) await fbReq('vc_rooms/r_lobby', 'PUT', lobby);
-        else S.rooms.r_lobby = remote;
-      } catch {}
-    }
-  }
-
-  async function refreshAll(manual = false) {
-    if (manual) setSyncDot('busy', 'Syncing...');
-    try {
-      const [u, r, m, c, sup] = await Promise.all([
-        fbReq('vc_users'),
-        fbReq('vc_rooms'),
-        fbReq('vc_messages'),
-        fbReq('vc_config'),
-        S.me ? fbReq(`vc_support/${S.me.uid}`) : Promise.resolve(null)
-      ]);
-      if (u && typeof u === 'object') S.users = u;
-      if (r && typeof r === 'object') S.rooms = r;
-      if (m && typeof m === 'object') S.messages = m;
-      if (c && typeof c === 'object') S.config = { ...S.config, ...c };
-      if (S.me && sup && typeof sup === 'object') S.support[S.me.uid] = sup;
-      await ensureLobby();
-      if (S.me && S.users[S.me.uid]) S.me = S.users[S.me.uid];
-      persistLocal();
-      setSyncDot('ok', 'Live Firebase synced');
-      if (S.unlocked && !S.decoy) renderVaultState();
-      if (manual) toast('Synced');
-    } catch (e) {
-      await ensureLobby();
-      setSyncDot('err', 'Offline — using local data');
-      if (manual) toast('Sync issue — check Firebase URL/Rules');
-    }
-  }
-
-  // ---------------- MEDIA UPLOAD (Cloudinary OR Inline Compressed JPEG) ----------------
-  async function processImageFile(file, maxDim = 720, quality = 0.62) {
-    const cl = getCloudinary();
-    if (cl.cloudName && cl.preset) {
-      try {
-        const fd = new FormData();
-        fd.append('file', file);
-        fd.append('upload_preset', cl.preset);
-        const r = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cl.cloudName)}/image/upload`, { method: 'POST', body: fd });
-        const j = await r.json();
-        if (j.secure_url) return j.secure_url;
-      } catch {}
-    }
-    return await compressToDataUrl(file, maxDim, quality);
-  }
-  function compressToDataUrl(fileOrCanvas, maxDim = 680, quality = 0.58) {
-    return new Promise((resolve, reject) => {
-      const done = (img) => {
-        let w = img.width || img.videoWidth, h = img.height || img.videoHeight;
-        if (Math.max(w, h) > maxDim) {
-          const s = maxDim / Math.max(w, h);
-          w = Math.round(w * s); h = Math.round(h * s);
-        }
-        const c = document.createElement('canvas'); c.width = w; c.height = h;
-        c.getContext('2d').drawImage(img, 0, 0, w, h);
-        let q = quality, url = c.toDataURL('image/jpeg', q);
-        while (url.length > 260000 && q > 0.3) { q -= 0.08; url = c.toDataURL('image/jpeg', q); }
-        resolve(url);
-      };
-      if (fileOrCanvas instanceof HTMLCanvasElement) { done(fileOrCanvas); return; }
-      const img = new Image();
-      const rd = new FileReader();
-      rd.onload = () => { img.onload = () => done(img); img.onerror = reject; img.src = rd.result; };
-      rd.onerror = reject;
-      rd.readAsDataURL(fileOrCanvas);
-    });
-  }
-
-  // ---------------- STEALTH CALCULATOR ----------------
-  const calc = { cur: '0', prev: null, op: null, fresh: true, rawSeq: '' };
-  function updateCalcUI() {
-    const v = $('calc-val');
-    v.textContent = calc.cur;
-    v.className = 'calc-val' + (calc.cur.length > 10 ? ' xs' : calc.cur.length > 7 ? ' sm' : '');
-    $('calc-expr').textContent = calc.prev !== null && calc.op ? `${calc.prev} ${calc.op}` : '';
-  }
-  function calcCompute(a, b, op) {
-    a = parseFloat(a); b = parseFloat(b);
-    if (isNaN(a) || isNaN(b)) return 0;
-    let r = op === '+' ? a + b : op === '−' ? a - b : op === '×' ? a * b : op === '÷' ? (b === 0 ? NaN : a / b) : b;
-    return Number.isFinite(r) ? Number(r.toPrecision(12)) : 'Error';
-  }
-  function onCalcKey(k) {
-    if (/^[0-9]$/.test(k)) {
-      if (calc.fresh || calc.cur === '0' || calc.cur === 'Error') { calc.cur = k; calc.fresh = false; }
-      else if (calc.cur.length < 14) calc.cur += k;
-      calc.rawSeq = (calc.rawSeq + k).slice(-16);
-    } else if (k === '.') {
-      if (calc.fresh) { calc.cur = '0.'; calc.fresh = false; }
-      else if (!calc.cur.includes('.')) calc.cur += '.';
-    } else if (k === 'AC') {
-      calc.cur = '0'; calc.prev = null; calc.op = null; calc.fresh = true; calc.rawSeq = '';
-    } else if (k === 'NEG') {
-      if (calc.cur !== '0' && calc.cur !== 'Error') calc.cur = calc.cur.startsWith('-') ? calc.cur.slice(1) : '-' + calc.cur;
-    } else if (k === 'PCT') {
-      const n = parseFloat(calc.cur);
-      if (!isNaN(n)) calc.cur = String(Number((n / 100).toPrecision(10)));
-    } else if (['+', '−', '×', '÷'].includes(k)) {
-      if (calc.prev !== null && calc.op && !calc.fresh) {
-        calc.cur = String(calcCompute(calc.prev, calc.cur, calc.op));
-      }
-      calc.prev = calc.cur; calc.op = k; calc.fresh = true; calc.rawSeq = '';
-    } else if (k === '=') {
-      const entered = calc.cur;
-      if (S.pins.wipe && entered === S.pins.wipe) {
-        performSelfWipe(); return;
-      }
-      if (entered === S.pins.decoy) {
-        calc.cur = '0'; calc.prev = null; calc.op = null; calc.fresh = true; updateCalcUI();
-        openDecoy(); return;
-      }
-      if (entered === S.pins.real) {
-        calc.cur = '0'; calc.prev = null; calc.op = null; calc.fresh = true; updateCalcUI();
-        unlockVault(); return;
-      }
-      if (calc.prev !== null && calc.op) {
-        const res = calcCompute(calc.prev, calc.cur, calc.op);
-        $('calc-expr').textContent = `${calc.prev} ${calc.op} ${calc.cur} =`;
-        calc.cur = String(res); calc.prev = null; calc.op = null; calc.fresh = true;
-        const v = $('calc-val'); v.textContent = calc.cur;
-        v.className = 'calc-val' + (calc.cur.length > 10 ? ' xs' : calc.cur.length > 7 ? ' sm' : '');
-        return;
-      }
-    }
-    updateCalcUI();
-  }
-  document.querySelectorAll('.c-btn').forEach(b => b.addEventListener('click', () => onCalcKey(b.dataset.k)));
-  window.addEventListener('keydown', (e) => {
-    if (!$('view-calc').classList.contains('hidden')) {
-      if (/^[0-9.]$/.test(e.key)) onCalcKey(e.key);
-      else if (e.key === '+') onCalcKey('+');
-      else if (e.key === '-') onCalcKey('−');
-      else if (e.key === '*') onCalcKey('×');
-      else if (e.key === '/') { e.preventDefault(); onCalcKey('÷'); }
-      else if (e.key === 'Enter' || e.key === '=') onCalcKey('=');
-      else if (e.key === 'Escape') onCalcKey('AC');
-      else if (e.key === 'Backspace') {
-        calc.cur = calc.cur.length > 1 ? calc.cur.slice(0, -1) : '0'; updateCalcUI();
-      }
-    } else if (e.key === 'Escape') {
-      if (!$('overlay-root').classList.contains('hidden')) closeOverlay();
-      else if (!$('modal-root').classList.contains('hidden')) closeModal();
-      else lockToCalc();
-    }
-  });
-
-  function performSelfWipe() {
-    const keepFb = localStorage.getItem('vc_firebase');
-    localStorage.clear();
-    if (keepFb) localStorage.setItem('vc_firebase', keepFb);
-    S.me = null; S.users = {}; S.rooms = {}; S.messages = {}; S.unlocked = false; S.decoy = false;
-    calc.cur = '0'; calc.prev = null; calc.op = null; updateCalcUI();
-    lockToCalc();
-    toast('Reset complete');
-  }
-
-  // ---------------- LOCK / UNLOCK / DECOY ----------------
-  function openDecoy() {
-    S.decoy = true; S.unlocked = false;
-    $('view-calc').classList.add('hidden');
-    $('view-decoy').classList.remove('hidden');
-    $('decoy-note').value = LS.raw('vc_decoy_note');
-    calcDecoyUnit();
-  }
-  window.calcDecoyUnit = () => {
-    const n = parseFloat($('decoy-num').value) || 0;
-    const t = $('decoy-unit').value;
-    let out = '';
-    if (t === 'km_mi') out = (n * 0.621371).toFixed(3) + ' mi';
-    if (t === 'c_f') out = (n * 9 / 5 + 32).toFixed(1) + ' °F';
-    if (t === 'kg_lb') out = (n * 2.20462).toFixed(2) + ' lb';
-    if (t === 'sqft_sqm') out = (n * 0.092903).toFixed(2) + ' sqm';
-    $('decoy-out').textContent = out;
-  };
-  window.saveDecoyNote = () => {
-    localStorage.setItem('vc_decoy_note', $('decoy-note').value);
-    toast('Note saved');
-  };
-
-  function unlockVault() {
-    S.unlocked = true; S.decoy = false;
-    $('view-calc').classList.add('hidden');
-    $('view-decoy').classList.add('hidden');
-    const savedUid = LS.raw('vc_session_uid');
-    if (savedUid && S.users[savedUid]) S.me = S.users[savedUid];
-    if (S.me) {
-      $('view-auth').classList.add('hidden');
-      $('view-vault').classList.remove('hidden');
-      updatePresence(true);
-      renderVaultState();
-    } else {
-      $('view-vault').classList.add('hidden');
-      $('view-auth').classList.remove('hidden');
-    }
-    refreshAll(false);
-    startPolling();
-    resetIdleTimer();
-  }
-
-  window.lockToCalc = () => {
-    stopCamera(); stopAmbientVibe(); stopWordBomb();
-    clearInterval(S.pollTimer); S.pollTimer = null;
-    clearTimeout(S.idleTimer);
-    S.unlocked = false; S.decoy = false; S.activeRoomId = null;
-    $('modal-root').classList.add('hidden');
-    $('overlay-root').classList.add('hidden');
-    $('view-room').classList.add('hidden');
-    $('view-vault').classList.add('hidden');
-    $('view-auth').classList.add('hidden');
-    $('view-blocked').classList.add('hidden');
-    $('view-decoy').classList.add('hidden');
-    $('canary-layer').classList.add('hidden');
-    $('view-calc').classList.remove('hidden');
-  };
-
-  function startPolling() {
-    clearInterval(S.pollTimer);
-    S.pollTimer = setInterval(() => {
-      if (S.unlocked && !S.decoy && !document.hidden) refreshAll(false);
-    }, 3500);
-  }
-  function resetIdleTimer() {
-    clearTimeout(S.idleTimer);
-    if (S.unlocked && S.pins.autoLockMs > 0) {
-      S.idleTimer = setTimeout(() => lockToCalc(), S.pins.autoLockMs);
-    }
-  }
-  ['click', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, resetIdleTimer, { passive: true }));
-  document.addEventListener('visibilitychange', () => {
-    if (S.unlocked && !S.decoy && S.ghost.blurGuard) {
-      $('blur-curtain').classList.toggle('hidden', !document.hidden);
-    }
-    if (!document.hidden && S.unlocked && !S.decoy) refreshAll(false);
-  });
-
-  function updatePresence(online) {
-    if (!S.me || S.ghost.hideOnline) return;
-    const patch = { lastSeen: Date.now(), online: !!online };
-    Object.assign(S.me, patch);
-    fbReq(`vc_users/${S.me.uid}`, 'PATCH', patch).catch(() => {});
-  }
-
-  // ---------------- AUTH ----------------
-  window.switchAuthTab = (mode) => {
-    S.authMode = mode;
-    $('auth-tab-in').classList.toggle('active', mode === 'in');
-    $('auth-tab-up').classList.toggle('active', mode === 'up');
-    $('auth-name-wrap').classList.toggle('hidden', mode === 'in');
-    $('auth-submit').textContent = mode === 'in' ? 'Sign In' : 'Create Account';
-    $('auth-err').classList.add('hidden');
-  };
-  function authErr(msg) {
-    const e = $('auth-err'); e.textContent = msg; e.classList.remove('hidden');
-  }
-  window.handleAuth = async () => {
-    $('auth-err').classList.add('hidden');
-    const email = $('auth-email').value.trim().toLowerCase();
-    const pass = $('auth-pass').value;
-    const name = $('auth-name').value.trim();
-    if (!email || !email.includes('@')) return authErr('Enter a valid Gmail / email address.');
-    if (!pass || pass.length < 4) return authErr('Password must be at least 4 characters.');
-
-    $('auth-submit').disabled = true;
-    try {
-      await refreshAll(false);
-      const pwHash = await sha256('vc:' + email + ':' + pass);
-      const existing = Object.values(S.users).find(u => (u.email || '').toLowerCase() === email);
-
-      if (S.authMode === 'in') {
-        if (!existing) return authErr('No account found for this email. Switch to Create Account.');
-        if (existing.pwHash && existing.pwHash !== pwHash) return authErr('Incorrect password.');
-        S.me = existing;
-      } else {
-        if (S.config.allowSignups === false) return authErr('New signups are temporarily paused by admin.');
-        if (!name) return authErr('Enter a display name.');
-        if (existing) return authErr('An account with this email already exists. Switch to Sign In.');
-        const baseHandle = name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'user';
-        let addr = `${baseHandle}#${Math.floor(1000 + Math.random() * 9000)}`;
-        const used = new Set(Object.values(S.users).map(u => u.addr));
-        while (used.has(addr)) addr = `${baseHandle}#${Math.floor(1000 + Math.random() * 9000)}`;
-        const uid = uidGen('u');
-        const user = {
-          uid, name, email, addr, pwHash,
-          maskName: baseHandle.charAt(0).toUpperCase() + baseHandle.slice(1),
-          maskBio: 'Low-key.',
-          innerName: name,
-          innerBio: '',
-          igHandle: '',
-          closeFriends: [],
-          status: 'active',
-          statusReason: '',
-          suspendUntil: 0,
-          createdAt: Date.now(),
-          lastSeen: Date.now(),
-          online: true
-        };
-        S.users[uid] = user;
-        S.me = user;
-        persistLocal();
-        await fbReq(`vc_users/${uid}`, 'PUT', user).catch(() => {});
-        toast('Account created: ' + addr);
-      }
       localStorage.setItem('vc_session_uid', S.me.uid);
-      $('view-auth').classList.add('hidden');
-      $('view-vault').classList.remove('hidden');
-      updatePresence(true);
-      renderVaultState();
-      startPolling();
-    } finally {
-      $('auth-submit').disabled = false;
-    }
+      $('view-auth').classList.add('hidden'); $('view-vault').classList.remove('hidden');
+      updatePresence(true); renderVaultState(); startPolling();
+    } finally { $('auth-submit').disabled = false; }
   };
   window.signOut = () => {
-    updatePresence(false);
-    localStorage.removeItem('vc_session_uid');
+    updatePresence(false); localStorage.removeItem('vc_session_uid');
     S.me = null; S.activeRoomId = null;
-    $('view-room').classList.add('hidden');
-    $('view-blocked').classList.add('hidden');
-    $('view-vault').classList.add('hidden');
-    $('view-auth').classList.remove('hidden');
-    toast('Signed out');
+    ['view-room','view-blocked','view-vault'].forEach(id => $(id).classList.add('hidden'));
+    $('view-auth').classList.remove('hidden'); toast('Signed out');
   };
 
-  // ---------------- RENDER VAULT ----------------
+  // ---------------- PERSONA & AVATAR HELPERS ----------------
+  function isCloseViewer(owner) {
+    if (!owner || !S.me) return false;
+    if (owner.uid === S.me.uid) return true;
+    return Array.isArray(owner.closeFriends) && owner.closeFriends.includes(S.me.addr);
+  }
+  function getDisplayPersona(user) {
+    if (!user) return { name: 'Unknown', bio: '', ig: '', avatar: '', note: '', isClose: false };
+    const close = isCloseViewer(user);
+    const noteFresh = user.noteUpdatedAt && (Date.now() - user.noteUpdatedAt < 86400000);
+    return {
+      name: close ? (user.innerName || user.name) : (user.maskName || user.name),
+      bio: close ? (user.innerBio || '') : (user.maskBio || ''),
+      ig: close ? (user.igHandle || '') : '',
+      avatar: safeImg(close ? (user.avatarInner || user.avatarMask) : user.avatarMask),
+      note: noteFresh ? (close ? (user.noteInner || user.noteMask || '') : (user.noteMask || '')) : '',
+      isClose: close
+    };
+  }
+  function avatarHtml(user, fallbackText) {
+    const p = user ? getDisplayPersona(user) : { avatar: '' };
+    return p.avatar ? `<img src="${esc(p.avatar)}" alt="" />` : esc(initials(fallbackText || user?.name || '?'));
+  }
+
+  // ---------------- MAIN RENDER ----------------
   function renderCanary() {
     const el = $('canary-layer');
     if (!S.me || !S.ghost.canary || !S.unlocked || S.decoy) { el.classList.add('hidden'); return; }
@@ -1569,91 +43,151 @@
     el.innerHTML = Array.from({ length: 12 }, () => `<span>${esc(stamp)}</span>`).join('');
     el.classList.remove('hidden');
   }
-
   function checkRestricted() {
     if (!S.me) return false;
     if (S.config.maintenance) {
-      $('blk-title').textContent = 'Maintenance Mode';
-      $('blk-sub').textContent = 'Temporary downtime';
-      $('blk-reason').textContent = S.config.maintenanceMsg || 'The app is currently undergoing maintenance. Check back shortly.';
-      $('blk-meta').textContent = 'Support remains open for urgent notes.';
-      $('view-blocked').classList.remove('hidden');
-      return true;
+      $('blk-title').textContent = 'Maintenance Mode'; $('blk-sub').textContent = 'Temporary downtime';
+      $('blk-reason').textContent = S.config.maintenanceMsg || 'App maintenance chal raha hai.';
+      $('blk-meta').textContent = 'Support chat open hai.'; $('view-blocked').classList.remove('hidden'); return true;
     }
     if (S.me.status === 'banned') {
-      $('blk-title').textContent = 'Account Banned';
-      $('blk-sub').textContent = S.me.addr;
-      $('blk-reason').textContent = S.me.statusReason || 'Your account has been permanently restricted by the administrator.';
-      $('blk-meta').textContent = 'Use Support Appeal below if you believe this was a mistake.';
-      $('view-blocked').classList.remove('hidden');
-      return true;
+      $('blk-title').textContent = 'Account Banned'; $('blk-sub').textContent = S.me.addr;
+      $('blk-reason').textContent = S.me.statusReason || 'Admin ne account restrict kar diya hai.';
+      $('blk-meta').textContent = 'Appeal ke liye Support open karo.'; $('view-blocked').classList.remove('hidden'); return true;
     }
     if (S.me.status === 'suspended') {
       if (S.me.suspendUntil && Date.now() > S.me.suspendUntil) {
         S.me.status = 'active'; S.me.suspendUntil = 0; S.me.statusReason = '';
         fbReq(`vc_users/${S.me.uid}`, 'PATCH', { status: 'active', suspendUntil: 0, statusReason: '' }).catch(() => {});
       } else {
-        $('blk-title').textContent = 'Account Suspended';
-        $('blk-sub').textContent = S.me.addr;
-        $('blk-reason').textContent = S.me.statusReason || 'Your account is temporarily suspended.';
-        $('blk-meta').textContent = S.me.suspendUntil ? 'Ends: ' + new Date(S.me.suspendUntil).toLocaleString() : 'Duration: Until lifted';
-        $('view-blocked').classList.remove('hidden');
-        return true;
+        $('blk-title').textContent = 'Account Suspended'; $('blk-sub').textContent = S.me.addr;
+        $('blk-reason').textContent = S.me.statusReason || 'Account temporarily suspended.';
+        $('blk-meta').textContent = S.me.suspendUntil ? 'Ends: ' + new Date(S.me.suspendUntil).toLocaleString() : 'Until lifted';
+        $('view-blocked').classList.remove('hidden'); return true;
       }
     }
-    $('view-blocked').classList.add('hidden');
-    return false;
+    $('view-blocked').classList.add('hidden'); return false;
   }
 
   function renderVaultState() {
     if (!S.me) return;
     $('top-addr').textContent = S.me.addr;
     renderCanary();
-
     const ann = (S.config.announcement || '').trim();
-    if (ann && ann !== S.annDismissed) {
-      $('ann-text').textContent = ann;
-      $('ann-bar').classList.remove('hidden');
-    } else $('ann-bar').classList.add('hidden');
-
+    if (ann && ann !== S.annDismissed) { $('ann-text').textContent = ann; $('ann-bar').classList.remove('hidden'); }
+    else $('ann-bar').classList.add('hidden');
     if (checkRestricted()) return;
 
-    // Games lock status
     const gUn = !!S.config.gamesUnlocked;
     $('games-locked-view').classList.toggle('hidden', gUn);
     $('games-unlocked-view').classList.toggle('hidden', !gUn);
 
+    const myAnon = S.messages.__anon?.[S.me.anonCode] || {};
+    const anonCount = Object.keys(myAnon).length;
+    $('anon-dot').classList.toggle('hidden', anonCount === 0);
+    if (S.lastAnonCount >= 0 && anonCount > S.lastAnonCount) toast('Naya anonymous note aaya!');
+    S.lastAnonCount = anonCount;
+
+    renderVibeNotes();
     renderMiniStories();
     renderRooms();
     renderStoriesFeed();
+    renderAnonTab();
     renderDropHistory();
     renderProfile();
     if (S.activeRoomId) renderActiveRoomMessages();
   }
   window.dismissAnn = () => { S.annDismissed = S.config.announcement || ''; $('ann-bar').classList.add('hidden'); };
-
   window.switchTab = (tab) => {
     S.tab = tab;
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
     $('pane-' + tab).classList.add('active');
-    const titles = { chats: 'Chats', stories: 'Stories', drop: 'Dead-Drop', games: 'Games', profile: 'Profile' };
-    $('top-title').textContent = titles[tab] || 'Chats';
+    $('top-title').textContent = { chats: 'Chats', stories: 'Stories', drop: 'Q&A / Drop', games: 'Games', profile: 'Profile' }[tab] || 'Chats';
     if (tab === 'profile') renderProfile();
     if (tab === 'stories') renderStoriesFeed();
-    if (tab === 'drop') renderDropHistory();
+    if (tab === 'drop') { renderAnonTab(); renderDropHistory(); }
   };
 
-  // ---------------- DUAL IDENTITY DISPLAY HELPER ----------------
-  function getDisplayPersona(user) {
-    if (!user) return { name: 'Unknown', bio: '', ig: '' };
-    if (S.me && user.uid === S.me.uid) return { name: user.innerName || user.name, bio: user.innerBio || '', ig: user.igHandle || '' };
-    const isClose = Array.isArray(user.closeFriends) && S.me && user.closeFriends.includes(S.me.addr);
-    if (isClose) return { name: user.innerName || user.name, bio: user.innerBio || '', ig: user.igHandle || '' };
-    return { name: user.maskName || user.name, bio: user.maskBio || '', ig: '' };
+  // ---------------- LIVE VIBE NOTES ----------------
+  function renderVibeNotes() {
+    const meNoteFresh = S.me.noteUpdatedAt && (Date.now() - S.me.noteUpdatedAt < 86400000);
+    const myDisp = meNoteFresh ? (S.me.noteInner || S.me.noteMask || '') : '';
+    const meSlot = `
+      <button class="note-slot" onclick="openEditNoteSheet()">
+        <div class="note-cloud ${myDisp ? 'close' : 'empty'}">${esc(myDisp || '+ Vibe')}</div>
+        <div class="avatar" style="border-color:rgba(217,119,6,.45)">${avatarHtml(S.me, S.me.name)}</div>
+        <span class="truncate dim" style="font-size:10px;width:68px;text-align:center">Your note</span>
+      </button>`;
+    const others = Object.values(S.users)
+      .filter(u => u && u.uid !== S.me.uid)
+      .map(u => ({ u, p: getDisplayPersona(u) }))
+      .filter(x => x.p.note)
+      .sort((a, b) => (b.u.noteUpdatedAt || 0) - (a.u.noteUpdatedAt || 0));
+    const otherSlots = others.map(({ u, p }) => `
+      <button class="note-slot" onclick="openViewNoteSheet('${esc(u.uid)}')">
+        <div class="note-cloud ${p.isClose ? 'close' : ''}">${esc(p.note)}</div>
+        <div class="avatar">${avatarHtml(u, p.name)}</div>
+        <span class="truncate muted" style="font-size:10px;width:68px;text-align:center">${esc(p.name)}</span>
+      </button>`).join('');
+    $('vibe-notes-strip').innerHTML = meSlot + otherSlots;
   }
+  window.openEditNoteSheet = () => {
+    openModal(`
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:700">Set 24h Live Vibe Note</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px">
+        ${VIBE_CHIPS.map(c => `<button class="pill amber" onclick="$('vn-inner').value='${esc(c)}'">${esc(c)}</button>`).join('')}
+      </div>
+      <div class="col" style="gap:5px">
+        <div class="label">Public Mask Note (Strangers)</div>
+        <input id="vn-mask" maxlength="42" placeholder="Low-key note..." value="${esc(S.me.noteMask || '')}" />
+      </div>
+      <div class="col" style="gap:5px">
+        <div class="label">Close Friends Note (Inner Circle)</div>
+        <input id="vn-inner" maxlength="42" placeholder="Asli mood ya line..." value="${esc(S.me.noteInner || '')}" />
+      </div>
+      <div class="row">
+        <button class="btn btn-danger btn-sm" onclick="clearVibeNote()">Clear</button>
+        <button class="btn btn-primary grow" onclick="saveVibeNote()">Post Note</button>
+      </div>
+    `);
+  };
+  window.saveVibeNote = async () => {
+    const patch = { noteMask: $('vn-mask').value.trim(), noteInner: $('vn-inner').value.trim(), noteUpdatedAt: Date.now() };
+    Object.assign(S.me, patch); S.users[S.me.uid] = S.me; persistLocal();
+    closeModal(); renderVibeNotes();
+    await fbReq(`vc_users/${S.me.uid}`, 'PATCH', patch).catch(() => {});
+    toast('Vibe note live!');
+  };
+  window.clearVibeNote = async () => {
+    const patch = { noteMask: '', noteInner: '', noteUpdatedAt: 0 };
+    Object.assign(S.me, patch); closeModal(); renderVibeNotes();
+    await fbReq(`vc_users/${S.me.uid}`, 'PATCH', patch).catch(() => {});
+    toast('Note cleared');
+  };
+  window.openViewNoteSheet = (uid) => {
+    const u = S.users[uid]; if (!u) return;
+    const p = getDisplayPersona(u);
+    openModal(`
+      <div class="sheet-handle"></div>
+      <div class="row" style="gap:12px">
+        <div class="avatar lg">${avatarHtml(u, p.name)}</div>
+        <div>
+          <strong style="font-size:16px">${esc(p.name)}</strong>
+          <div class="mono dim" style="font-size:11.5px">${esc(u.addr)}</div>
+          ${p.ig ? `<span class="pill indigo" style="margin-top:4px">${esc(p.ig)}</span>` : ''}
+        </div>
+      </div>
+      <div class="card-flat" style="font-size:14px">${esc(p.note)}</div>
+      <div class="row">
+        <button class="btn btn-primary grow" onclick="closeModal();startDmByUid('${esc(uid)}')">Reply in DM</button>
+        ${u.anonCode ? `<button class="btn grow" onclick="closeModal();jumpToAnon('${esc(u.anonCode)}')">Anon Q&A</button>` : ''}
+      </div>
+    `);
+  };
 
-  // ---------------- ROOMS ----------------
+  // ---------------- ROOMS & STREAKS ----------------
   function getRoomTitle(r) {
     if (r.type === 'dm' && Array.isArray(r.members)) {
       const otherUid = r.members.find(id => id !== S.me.uid);
@@ -1672,27 +206,25 @@
     const q = ($('chat-search').value || '').trim().toLowerCase();
     const list = Object.values(S.rooms)
       .filter(r => r && r.id && isUserInRoom(r))
-      .filter(r => {
-        if (!q) return true;
-        return getRoomTitle(r).toLowerCase().includes(q) || (r.code || '').includes(q);
-      })
+      .filter(r => !q || getRoomTitle(r).toLowerCase().includes(q) || (r.code || '').includes(q))
       .sort((a, b) => (b.id === 'r_lobby' ? 1 : 0) - (a.id === 'r_lobby' ? 1 : 0) || (b.lastMsgAt || 0) - (a.lastMsgAt || 0));
-
     if (!list.length) {
-      $('room-list').innerHTML = `<div class="card dim" style="text-align:center;font-size:13px">No matching rooms. Tap + New to start a DM or create a private room.</div>`;
-      return;
+      $('room-list').innerHTML = `<div class="card dim" style="text-align:center;font-size:13px">No rooms match. Tap + New to start chatting.</div>`; return;
     }
     $('room-list').innerHTML = list.map(r => {
       const title = getRoomTitle(r);
       const otherUid = r.type === 'dm' ? (r.members || []).find(id => id !== S.me.uid) : null;
-      const otherOnline = otherUid && S.users[otherUid] && (Date.now() - (S.users[otherUid].lastSeen || 0) < 120000) && S.users[otherUid].online;
+      const otherU = otherUid ? S.users[otherUid] : null;
+      const otherOnline = otherU && (Date.now() - (otherU.lastSeen || 0) < 120000) && otherU.online;
       const t = ROOM_THEMES[r.theme || 'obsidian'] || ROOM_THEMES.obsidian;
+      const stCount = r.streakCount || 0;
+      const streakBadge = stCount > 0 ? `<span class="pill amber" style="font-size:9.5px;padding:1px 6px;gap:2px">${flameSvg}${stCount}d</span>` : '';
       return `
         <button class="room-item" onclick="openRoom('${esc(r.id)}')">
-          <div class="avatar" style="border-color:${t.accent}44">${esc(initials(title))}${otherOnline ? '<span class="avatar-dot"></span>' : ''}</div>
+          <div class="avatar" style="border-color:${t.accent}44">${otherU ? avatarHtml(otherU, title) : esc(initials(title))}${otherOnline ? '<span class="avatar-dot"></span>' : ''}</div>
           <div class="grow" style="min-width:0">
             <div class="row-between">
-              <strong class="truncate" style="font-size:14px">${esc(title)}</strong>
+              <div class="row" style="gap:5px;min-width:0"><strong class="truncate" style="font-size:14px">${esc(title)}</strong>${streakBadge}</div>
               <span class="dim" style="font-size:10.5px">${r.lastMsgAt ? fmtAgo(r.lastMsgAt) : ''}</span>
             </div>
             <div class="row-between" style="margin-top:2px">
@@ -1704,84 +236,84 @@
     }).join('');
   }
 
+  async function updateRoomStreak(rid) {
+    const r = S.rooms[rid]; if (!r) return;
+    const today = dayKey(0), yest = dayKey(-1);
+    const senders = r.streakSenders && typeof r.streakSenders === 'object' ? { ...r.streakSenders } : {};
+    const todayMap = { ...(senders[today] || {}), [S.me.uid]: true };
+    senders[today] = todayMap;
+    Object.keys(senders).forEach(k => { if (k < yest) delete senders[k]; });
+    const countToday = Object.keys(todayMap).length;
+    let sc = r.streakCount || 0, lastD = r.streakLastDay || '';
+    if (lastD !== today && countToday >= 2) {
+      sc = lastD === yest ? (sc + 1) : 1;
+      lastD = today;
+    } else if (lastD !== today && r.type === 'dm' && countToday === 1) {
+      sc = lastD === yest ? (sc + 1) : Math.max(1, sc || 1);
+      lastD = today;
+    }
+    const patch = { streakSenders: senders, streakCount: sc, streakLastDay: lastD };
+    Object.assign(r, patch);
+    fbReq(`vc_rooms/${rid}`, 'PATCH', patch).catch(() => {});
+  }
+
   window.openNewRoomSheet = () => {
     openModal(`
       <div class="sheet-handle"></div>
       <div style="font-size:16px;font-weight:700">New Conversation</div>
       <div class="card-flat col" style="gap:8px">
-        <div class="label">Direct Message (by Special Address or Gmail)</div>
-        <div class="row">
-          <input id="dm-target" placeholder="e.g. sam#4821 or email" class="grow" />
-          <button class="btn btn-primary btn-sm" onclick="startDm()">Chat</button>
-        </div>
+        <div class="label">Direct Message (Address or Gmail)</div>
+        <div class="row"><input id="dm-target" placeholder="e.g. sam#4821 or email" class="grow" /><button class="btn btn-primary btn-sm" onclick="startDm()">Chat</button></div>
       </div>
       <div class="card-flat col" style="gap:8px">
         <div class="label">Create Private Group Room</div>
-        <input id="new-rm-name" placeholder="Room name (e.g. Midnight Squad)" />
+        <input id="new-rm-name" placeholder="Room name (e.g. Night Squad)" />
         <button class="btn btn-ok btn-full btn-sm" onclick="createPrivateRoom()">Create 6-Digit Room</button>
       </div>
       <div class="card-flat col" style="gap:8px">
         <div class="label">Join Room by 6-Digit Code</div>
-        <div class="row">
-          <input id="join-rm-code" class="mono" placeholder="e.g. 482910" maxlength="6" />
-          <button class="btn btn-sm" onclick="joinRoomByCode()">Join</button>
-        </div>
+        <div class="row"><input id="join-rm-code" class="mono" placeholder="e.g. 482910" maxlength="6" /><button class="btn btn-sm" onclick="joinRoomByCode()">Join</button></div>
       </div>
     `);
   };
-
-  window.startDm = async () => {
-    const q = ($('dm-target').value || '').trim().toLowerCase();
-    if (!q) return;
-    const target = Object.values(S.users).find(u => u.uid !== S.me.uid && ((u.addr || '').toLowerCase() === q || (u.email || '').toLowerCase() === q));
-    if (!target) return toast('User not found. Ask them to sign up first!');
+  window.startDmByUid = async (targetUid) => {
+    const target = S.users[targetUid]; if (!target) return;
     const existing = Object.values(S.rooms).find(r => r.type === 'dm' && Array.isArray(r.members) && r.members.includes(S.me.uid) && r.members.includes(target.uid));
-    if (existing) { closeModal(); openRoom(existing.id); return; }
+    if (existing) { openRoom(existing.id); return; }
     const rid = uidGen('r');
-    const rm = {
-      id: rid, type: 'dm', name: '', code: code6(), theme: 'obsidian',
-      disappearMs: 0, salt: uidGen('s'), members: [S.me.uid, target.uid],
-      createdBy: S.me.uid, createdAt: Date.now(), lastMsgAt: Date.now(), lastMsgPreview: 'Encrypted DM started'
-    };
+    const rm = { id: rid, type: 'dm', name: '', code: code6(), theme: 'obsidian', disappearMs: 0, salt: uidGen('s'), members: [S.me.uid, target.uid], createdBy: S.me.uid, createdAt: Date.now(), lastMsgAt: Date.now(), lastMsgPreview: 'Encrypted DM started', streakCount: 0 };
     S.rooms[rid] = rm; persistLocal();
     await fbReq(`vc_rooms/${rid}`, 'PUT', rm).catch(() => {});
-    closeModal(); renderRooms(); openRoom(rid);
+    renderRooms(); openRoom(rid);
+  };
+  window.startDm = async () => {
+    const q = ($('dm-target').value || '').trim().toLowerCase(); if (!q) return;
+    const target = Object.values(S.users).find(u => u.uid !== S.me.uid && ((u.addr || '').toLowerCase() === q || (u.email || '').toLowerCase() === q));
+    if (!target) return toast('User not found!');
+    closeModal(); startDmByUid(target.uid);
   };
   window.createPrivateRoom = async () => {
     const name = ($('new-rm-name').value || '').trim() || 'Private Room';
     const rid = uidGen('r');
-    const rm = {
-      id: rid, type: 'group', name, code: code6(), theme: 'obsidian',
-      disappearMs: 0, salt: uidGen('s'), members: [S.me.uid],
-      createdBy: S.me.uid, createdAt: Date.now(), lastMsgAt: Date.now(), lastMsgPreview: 'Room created'
-    };
+    const rm = { id: rid, type: 'group', name, code: code6(), theme: 'obsidian', disappearMs: 0, salt: uidGen('s'), members: [S.me.uid], createdBy: S.me.uid, createdAt: Date.now(), lastMsgAt: Date.now(), lastMsgPreview: 'Room created', streakCount: 0 };
     S.rooms[rid] = rm; persistLocal();
     await fbReq(`vc_rooms/${rid}`, 'PUT', rm).catch(() => {});
-    closeModal(); renderRooms(); openRoom(rid);
-    toast('Room Code: ' + rm.code);
+    closeModal(); renderRooms(); openRoom(rid); toast('Room Code: ' + rm.code);
   };
   window.joinRoomByCode = async () => {
-    const code = ($('join-rm-code').value || '').trim();
-    if (!code) return;
+    const code = ($('join-rm-code').value || '').trim(); if (!code) return;
     await refreshAll(false);
     const rm = Object.values(S.rooms).find(r => String(r.code) === code && r.type !== 'dm');
-    if (!rm) return toast('No room found with code ' + code);
+    if (!rm) return toast('No room found: ' + code);
     if (!Array.isArray(rm.members)) rm.members = [];
-    if (!rm.members.includes(S.me.uid)) {
-      rm.members.push(S.me.uid);
-      await fbReq(`vc_rooms/${rm.id}`, 'PATCH', { members: rm.members }).catch(() => {});
-    }
+    if (!rm.members.includes(S.me.uid)) { rm.members.push(S.me.uid); await fbReq(`vc_rooms/${rm.id}`, 'PATCH', { members: rm.members }).catch(() => {}); }
     closeModal(); renderRooms(); openRoom(rm.id);
   };
 
-  function applyRoomTheme(themeKey) {
-    const t = ROOM_THEMES[themeKey] || ROOM_THEMES.obsidian;
-    const root = document.documentElement.style;
-    root.setProperty('--room-bg', t.bg);
-    root.setProperty('--room-in', t.in);
-    root.setProperty('--room-out', t.out);
-    root.setProperty('--room-out-border', t.border);
-    root.setProperty('--room-accent', t.accent);
+  function applyRoomTheme(k) {
+    const t = ROOM_THEMES[k] || ROOM_THEMES.obsidian, rs = document.documentElement.style;
+    rs.setProperty('--room-bg', t.bg); rs.setProperty('--room-in', t.in);
+    rs.setProperty('--room-out', t.out); rs.setProperty('--room-out-border', t.border); rs.setProperty('--room-accent', t.accent);
   }
   function getRoomSecret(r) { return `${r.code || '100001'}:${r.id}:vc-e2ee-v1`; }
 
@@ -1790,38 +322,38 @@
     S.activeRoomId = rid;
     applyRoomTheme(r.theme || 'obsidian');
     const title = getRoomTitle(r);
+    const otherUid = r.type === 'dm' ? (r.members || []).find(id => id !== S.me.uid) : null;
+    const otherU = otherUid ? S.users[otherUid] : null;
     $('rm-name').textContent = title;
-    $('rm-av').textContent = initials(title);
-    $('rm-sub').textContent = `AES-256 E2EE · Code ${r.code || ''}${r.disappearMs ? ' · Auto-delete ' + Math.round(r.disappearMs / 60000) + 'm' : ''}`;
+    $('rm-av').innerHTML = otherU ? avatarHtml(otherU, title) : esc(initials(title));
+    $('rm-sub').textContent = `AES-256 E2EE · Code ${r.code || ''}${r.disappearMs ? ' · Auto-del ' + Math.round(r.disappearMs / 60000) + 'm' : ''}`;
+    const sk = $('rm-streak');
+    if (r.streakCount > 0) { sk.innerHTML = `${flameSvg}${r.streakCount}d`; sk.classList.remove('hidden'); } else sk.classList.add('hidden');
+    $('slash-tray').classList.add('hidden');
     $('view-room').classList.remove('hidden');
     renderActiveRoomMessages(true);
   };
-  window.closeRoom = () => {
-    S.activeRoomId = null; stopAmbientVibe();
-    $('view-room').classList.add('hidden');
-    renderRooms();
-  };
+  window.closeRoom = () => { S.activeRoomId = null; stopAmbientVibe(); cancelVoiceRec(true); $('view-room').classList.add('hidden'); renderRooms(); };
 
+  // ---------------- MESSAGES RENDER ----------------
   let renderMsgNonce = 0;
   async function renderActiveRoomMessages(scrollBottom = false) {
     const rid = S.activeRoomId; if (!rid || !S.rooms[rid]) return;
-    const r = S.rooms[rid];
-    const nonce = ++renderMsgNonce;
+    const r = S.rooms[rid]; const nonce = ++renderMsgNonce;
     const raw = S.messages[rid] && typeof S.messages[rid] === 'object' ? Object.values(S.messages[rid]) : [];
     const now = Date.now();
-    const list = raw
-      .filter(m => m && m.id && (!m.exp || m.exp > now))
-      .sort((a, b) => (a.ts || 0) - (b.ts || 0));
-
+    const list = raw.filter(m => m && m.id && (!m.exp || m.exp > now)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
     const el = $('msg-list');
-    const wasNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
-    const secret = getRoomSecret(r);
-    const salt = r.salt || 'vc-salt-v1';
+    const wasNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 130;
+    const secret = getRoomSecret(r), salt = r.salt || 'vc-salt-v1';
+
+    const sk = $('rm-streak');
+    if (r.streakCount > 0) { sk.innerHTML = `${flameSvg}${r.streakCount}d`; sk.classList.remove('hidden'); } else sk.classList.add('hidden');
 
     const parts = [];
     for (const m of list) {
       if (m.type === 'pulse') {
-        parts.push(`<div class="msg-wrap sys"><div class="sys-pill">${esc(m.senderName || m.senderAddr)} sent a silent pulse · ${fmtTime(m.ts)}</div></div>`);
+        parts.push(`<div class="msg-wrap sys"><div class="sys-pill">${esc(m.senderName || m.senderAddr)} sent a Super Pulse · ${fmtTime(m.ts)}</div></div>`);
         continue;
       }
       if (m.type === 'system') {
@@ -1830,24 +362,64 @@
       }
       const isMe = m.senderId === S.me.uid;
       let innerHtml = '';
-      if (m.type === 'snap') {
-        const burned = !!(m.burned || (m.snapMode !== 'keep' && m.openedBy && m.openedBy[S.me.uid]));
-        if (burned) {
-          innerHtml = `<div class="snap-pill burned"><svg class="ic ic-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/></svg><div><div style="font-size:12.5px;font-weight:600">Snap opened</div><div style="font-size:10.5px">${m.snapMode === 'once' ? 'View once · Wiped' : esc(m.snapMode)}</div></div></div>`;
+
+      if (m.type === 'card') {
+        const plain = m.cipher ? await decryptPayload(m.cipher, secret, salt) : (m.plain || '');
+        const tag = (m.cardKind || 'card').toUpperCase();
+        innerHtml = `<div class="fx-card ${esc(m.cardKind || '')}"><div class="label" style="font-size:10px;color:var(--accent)">${esc(tag)}</div><div class="fx-card-txt">${esc(plain)}</div></div>`;
+      } else if (m.type === 'audio' && safeAud(m.audioUrl)) {
+        innerHtml = `<div class="col" style="gap:4px"><span class="dim mono" style="font-size:10px">VOICE NOTE · ${m.dur || 0}s</span><audio class="msg-audio" controls preload="metadata" src="${esc(m.audioUrl)}"></audio></div>`;
+      } else if (m.type === 'game_ttt' && m.game) {
+        const g = m.game;
+        const b = Array.isArray(g.board) ? g.board : ['','','','','','','','',''];
+        const wLine = g.winLine || [];
+        const statusTxt = g.winner === 'draw' ? 'Match Draw!' : g.winner ? `${g.winner === 'X' ? (g.pXName || 'X') : (g.pOName || 'O')} wins!` : `Turn: ${g.turn} ${g.pO ? '' : '· Any friend can tap as O'}`;
+        innerHtml = `
+          <div class="col" style="gap:5px">
+            <div class="row-between"><span class="label" style="font-size:10px;color:#fbbf24">Tic-Tac-Toe 1v1</span>${g.winner ? `<button class="btn btn-sm" style="padding:2px 7px;font-size:10px" onclick="event.stopPropagation();resetTtt('${esc(rid)}','${esc(m.id)}')">Rematch</button>` : ''}</div>
+            <div class="ttt-board">
+              ${b.map((cell, i) => `<button class="ttt-cell ${cell==='X'?'x':cell==='O'?'o':''} ${wLine.includes(i)?'win':''}" onclick="event.stopPropagation();playTtt('${esc(rid)}','${esc(m.id)}',${i})">${esc(cell)}</button>`).join('')}
+            </div>
+            <div class="dim" style="font-size:11px">${esc(statusTxt)}</div>
+          </div>`;
+      } else if (m.type === 'game_rps' && m.game) {
+        const g = m.game;
+        const iAmP1 = S.me.uid === g.p1, iAmP2 = S.me.uid === g.p2;
+        const myPick = iAmP1 ? g.p1Pick : iAmP2 ? g.p2Pick : '';
+        if (g.revealed) {
+          innerHtml = `
+            <div class="col" style="gap:6px;min-width:190px">
+              <div class="label" style="font-size:10px;color:#a5b4fc">Rock · Paper · Scissors</div>
+              <div class="row-between card-flat" style="padding:7px 10px"><span>${esc(g.p1Name)}: <strong>${esc(g.p1Pick)}</strong></span><span>${esc(g.p2Name)}: <strong>${esc(g.p2Pick)}</strong></span></div>
+              <div class="pill ${g.winner==='draw'?'amber':'green'}" style="align-self:center">${esc(g.winner === 'draw' ? 'Draw!' : g.winner + ' Wins!')}</div>
+            </div>`;
         } else {
-          const lbl = m.snapMode === 'once' ? 'View Once' : m.snapMode === 'keep' ? 'Keep in Chat' : m.snapMode;
-          innerHtml = `<div class="snap-pill" onclick="viewSnap('${esc(rid)}','${esc(m.id)}')"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><div><div style="font-size:12.5px;font-weight:600">${isMe ? 'Snap sent' : 'Tap to open Snap'}</div><div style="font-size:10.5px;opacity:.8">${esc(lbl)}</div></div></div>`;
+          innerHtml = `
+            <div class="col" style="gap:6px;min-width:205px">
+              <div class="label" style="font-size:10px;color:#a5b4fc">RPS Showdown (Hidden Picks)</div>
+              <div class="dim" style="font-size:11px">${g.p1Pick ? esc(g.p1Name) + ' locked in' : 'Waiting for ' + esc(g.p1Name)}${g.p2 ? ' · ' + esc(g.p2Name) + ' locked' : ' · Opponent pick karo'}</div>
+              ${myPick ? `<div class="pill amber">Your pick locked: ${esc(myPick)}</div>` : `
+                <div class="rps-row">
+                  <button class="rps-btn" onclick="event.stopPropagation();playRps('${esc(rid)}','${esc(m.id)}','Rock')">Rock</button>
+                  <button class="rps-btn" onclick="event.stopPropagation();playRps('${esc(rid)}','${esc(m.id)}','Paper')">Paper</button>
+                  <button class="rps-btn" onclick="event.stopPropagation();playRps('${esc(rid)}','${esc(m.id)}','Scissors')">Scissors</button>
+                </div>`}
+            </div>`;
         }
+      } else if (m.type === 'snap') {
+        const burned = !!(m.burned || (m.snapMode !== 'keep' && m.openedBy && m.openedBy[S.me.uid]));
+        if (burned) innerHtml = `<div class="snap-pill burned"><svg class="ic ic-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/></svg><div><div style="font-size:12.5px;font-weight:600">Snap opened</div><div style="font-size:10.5px">${m.snapMode==='once'?'Wiped':esc(m.snapMode)}</div></div></div>`;
+        else innerHtml = `<div class="snap-pill" onclick="event.stopPropagation();viewSnap('${esc(rid)}','${esc(m.id)}')"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><div><div style="font-size:12.5px;font-weight:600">${isMe ? 'Snap sent' : 'Tap to open Snap'}</div><div style="font-size:10.5px;opacity:.8">${esc(m.snapMode==='once'?'View Once':m.snapMode)}</div></div></div>`;
       } else {
         const plain = m.cipher ? await decryptPayload(m.cipher, secret, salt) : '';
-        if (m.mediaUrl) innerHtml += `<img class="msg-img" src="${esc(m.mediaUrl)}" alt="media" loading="lazy" />`;
+        if (safeImg(m.mediaUrl)) innerHtml += `<img class="msg-img" src="${esc(m.mediaUrl)}" alt="media" loading="lazy" />`;
         if (plain) innerHtml += `<div style="white-space:pre-wrap">${esc(plain)}</div>`;
       }
+
       const rx = m.reactions && typeof m.reactions === 'object' ? Object.entries(m.reactions) : [];
       const rxHtml = rx.length ? `<div class="react-row">${rx.map(([k, arr]) => {
-        const listArr = Array.isArray(arr) ? arr : [];
-        if (!listArr.length) return '';
-        return `<button class="react-chip ${listArr.includes(S.me.uid) ? 'mine' : ''}" onclick="toggleReact('${esc(rid)}','${esc(m.id)}','${esc(k)}')">${esc(k)} ${listArr.length}</button>`;
+        const la = Array.isArray(arr) ? arr : []; if (!la.length) return '';
+        return `<button class="react-chip ${la.includes(S.me.uid)?'mine':''}" onclick="toggleReact('${esc(rid)}','${esc(m.id)}','${esc(k)}')">${esc(k)} ${la.length}</button>`;
       }).join('')}</div>` : '';
 
       parts.push(`
@@ -1855,15 +427,11 @@
           ${!isMe && r.type !== 'dm' ? `<div class="msg-sender">${esc(m.senderName || m.senderAddr)}</div>` : ''}
           <div class="msg-bubble" onclick="openMsgActions('${esc(rid)}','${esc(m.id)}')">${innerHtml}</div>
           ${rxHtml}
-          <div class="msg-meta">
-            <span>${fmtTime(m.ts)}</span>
-            ${m.cipher ? '<span>E2EE</span>' : ''}
-            ${m.exp ? '<span>· timer</span>' : ''}
-          </div>
+          <div class="msg-meta"><span>${fmtTime(m.ts)}</span>${m.cipher ? '<span>E2EE</span>' : ''}${m.exp ? '<span>· timer</span>' : ''}</div>
         </div>`);
     }
     if (nonce !== renderMsgNonce) return;
-    el.innerHTML = parts.length ? parts.join('') : `<div class="msg-wrap sys"><div class="sys-pill">End-to-end encrypted room. Say hello!</div></div>`;
+    el.innerHTML = parts.length ? parts.join('') : `<div class="msg-wrap sys"><div class="sys-pill">E2EE ready · Try /shayari, /roast, /ttt or /rps</div></div>`;
     if (scrollBottom || wasNearBottom) el.scrollTop = el.scrollHeight;
   }
 
@@ -1874,66 +442,178 @@
     r.lastMsgAt = msgObj.ts; r.lastMsgPreview = previewLabel;
     persistLocal();
     renderActiveRoomMessages(true);
+    updateRoomStreak(rid);
     await Promise.all([
       fbReq(`vc_messages/${rid}/${msgObj.id}`, 'PUT', msgObj),
       fbReq(`vc_rooms/${rid}`, 'PATCH', { lastMsgAt: msgObj.ts, lastMsgPreview: previewLabel })
     ]).catch(() => toast('Saved locally (offline)'));
   }
 
+  // ---------------- SLASH COMMANDS ----------------
+  window.toggleSlashTray = (force) => {
+    const t = $('slash-tray');
+    const show = typeof force === 'boolean' ? force : t.classList.contains('hidden');
+    t.classList.toggle('hidden', !show);
+    $('btn-slash').classList.toggle('active', show);
+  };
+  window.runSlash = async (cmdStr) => {
+    toggleSlashTray(false);
+    const rid = S.activeRoomId; if (!rid) return;
+    const r = S.rooms[rid];
+    const parts = cmdStr.trim().split(/\s+/);
+    const cmd = parts[0].toLowerCase();
+    const arg = parts.slice(1).join(' ').trim();
+    const myName = S.me.maskName || S.me.name;
+    const targetName = arg || myName;
+    const now = Date.now();
+
+    if (cmd === '/shayari') {
+      const line = SHAYARI_LIST[Math.floor(Math.random() * SHAYARI_LIST.length)];
+      const cipher = await encryptPayload(line, getRoomSecret(r), r.salt || 'vc-salt-v1');
+      return pushMessage(rid, { id: uidGen('m'), type: 'card', cardKind: 'shayari', cipher, senderId: S.me.uid, senderAddr: S.me.addr, senderName: myName, ts: now }, 'Shayari');
+    }
+    if (cmd === '/roast' || cmd === '/truth' || cmd === '/dare') {
+      const k = cmd.slice(1);
+      const arr = ROAST_PROMPTS[k];
+      const line = arr[Math.floor(Math.random() * arr.length)].replace('{name}', targetName);
+      const cipher = await encryptPayload(line, getRoomSecret(r), r.salt || 'vc-salt-v1');
+      return pushMessage(rid, { id: uidGen('m'), type: 'card', cardKind: k, cipher, senderId: S.me.uid, senderAddr: S.me.addr, senderName: myName, ts: now }, k.toUpperCase());
+    }
+    if (cmd === '/ttt') {
+      return pushMessage(rid, {
+        id: uidGen('m'), type: 'game_ttt', senderId: S.me.uid, senderAddr: S.me.addr, senderName: myName, ts: now,
+        game: { board: ['','','','','','','','',''], pX: S.me.uid, pXName: myName, pO: '', pOName: '', turn: 'X', winner: '', winLine: [] }
+      }, 'Tic-Tac-Toe');
+    }
+    if (cmd === '/rps') {
+      return pushMessage(rid, {
+        id: uidGen('m'), type: 'game_rps', senderId: S.me.uid, senderAddr: S.me.addr, senderName: myName, ts: now,
+        game: { p1: S.me.uid, p1Name: myName, p1Pick: '', p2: '', p2Name: '', p2Pick: '', revealed: false, winner: '' }
+      }, 'Rock Paper Scissors');
+    }
+    toast('Commands: /shayari /roast /truth /dare /ttt /rps');
+  };
+
   window.sendRoomMsg = async () => {
     const rid = S.activeRoomId; if (!rid) return;
     const inp = $('msg-input'); const txt = inp.value.trim(); if (!txt) return;
     inp.value = '';
+    if (txt.startsWith('/')) return runSlash(txt);
     const r = S.rooms[rid];
     const cipher = await encryptPayload(txt, getRoomSecret(r), r.salt || 'vc-salt-v1');
     const now = Date.now();
-    const m = {
-      id: uidGen('m'), type: 'text', cipher,
-      senderId: S.me.uid, senderAddr: S.me.addr, senderName: S.me.maskName || S.me.name,
-      ts: now, exp: r.disappearMs ? now + r.disappearMs : 0
-    };
-    await pushMessage(rid, m, 'Encrypted message');
+    await pushMessage(rid, { id: uidGen('m'), type: 'text', cipher, senderId: S.me.uid, senderAddr: S.me.addr, senderName: S.me.maskName || S.me.name, ts: now, exp: r.disappearMs ? now + r.disappearMs : 0 }, 'Encrypted message');
+  };
+
+  // ---------------- LIVE 1v1 GAMES ----------------
+  const TTT_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  window.playTtt = async (rid, mid, idx) => {
+    const m = S.messages[rid]?.[mid]; if (!m || !m.game) return;
+    const g = { ...m.game, board: [...m.game.board] };
+    if (g.winner || g.board[idx]) return;
+    if (g.turn === 'X' && S.me.uid !== g.pX) return toast('Abhi X ki turn hai');
+    if (g.turn === 'O') {
+      if (!g.pO && S.me.uid !== g.pX) { g.pO = S.me.uid; g.pOName = S.me.maskName || S.me.name; }
+      else if (g.pO !== S.me.uid) return toast(g.pO ? 'Abhi O ki turn hai' : 'Wait — kisi dost ko O banne do');
+    }
+    g.board[idx] = g.turn;
+    for (const [a, b, c] of TTT_LINES) {
+      if (g.board[a] && g.board[a] === g.board[b] && g.board[b] === g.board[c]) { g.winner = g.board[a]; g.winLine = [a, b, c]; break; }
+    }
+    if (!g.winner && g.board.every(Boolean)) g.winner = 'draw';
+    if (!g.winner) g.turn = g.turn === 'X' ? 'O' : 'X';
+    m.game = g; renderActiveRoomMessages(false);
+    await fbReq(`vc_messages/${rid}/${mid}/game`, 'PUT', g).catch(() => {});
+  };
+  window.resetTtt = async (rid, mid) => {
+    const m = S.messages[rid]?.[mid]; if (!m || !m.game) return;
+    const g = { ...m.game, board: ['','','','','','','','',''], turn: 'X', winner: '', winLine: [] };
+    m.game = g; renderActiveRoomMessages(false);
+    await fbReq(`vc_messages/${rid}/${mid}/game`, 'PUT', g).catch(() => {});
+  };
+  window.playRps = async (rid, mid, pick) => {
+    const m = S.messages[rid]?.[mid]; if (!m || !m.game) return;
+    const g = { ...m.game };
+    if (g.revealed) return;
+    if (S.me.uid === g.p1) { g.p1Pick = pick; }
+    else if (!g.p2 || S.me.uid === g.p2) { g.p2 = S.me.uid; g.p2Name = S.me.maskName || S.me.name; g.p2Pick = pick; }
+    else return toast('Round already has 2 players');
+    if (g.p1Pick && g.p2Pick) {
+      g.revealed = true;
+      if (g.p1Pick === g.p2Pick) g.winner = 'draw';
+      else if ((g.p1Pick==='Rock'&&g.p2Pick==='Scissors')||(g.p1Pick==='Paper'&&g.p2Pick==='Rock')||(g.p1Pick==='Scissors'&&g.p2Pick==='Paper')) g.winner = g.p1Name;
+      else g.winner = g.p2Name;
+    }
+    m.game = g; renderActiveRoomMessages(false);
+    await fbReq(`vc_messages/${rid}/${mid}/game`, 'PUT', g).catch(() => {});
+  };
+
+  // ---------------- VOICE NOTES ----------------
+  window.startVoiceRec = async () => {
+    if (!S.activeRoomId || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('Voice recording not supported here');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+      const mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 });
+      S.mediaRec = mr; S.recChunks = []; S.recSec = 0; S.recCancel = false;
+      $('rec-bar').classList.remove('hidden'); $('rec-time').textContent = '0:00 / 0:15';
+      mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) S.recChunks.push(e.data); };
+      mr.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        $('rec-bar').classList.add('hidden');
+        if (S.recCancel || !S.recChunks.length) return;
+        const blob = new Blob(S.recChunks, { type: mr.mimeType || 'audio/webm' });
+        if (blob.size > 380000) return toast('Voice note too large, keep under 12s');
+        const rd = new FileReader();
+        rd.onloadend = async () => {
+          const r = S.rooms[S.activeRoomId]; if (!r) return;
+          await pushMessage(S.activeRoomId, {
+            id: uidGen('m'), type: 'audio', audioUrl: rd.result, dur: Math.max(1, S.recSec),
+            senderId: S.me.uid, senderAddr: S.me.addr, senderName: S.me.maskName || S.me.name,
+            ts: Date.now(), exp: r.disappearMs ? Date.now() + r.disappearMs : 0
+          }, `Voice note (${Math.max(1, S.recSec)}s)`);
+        };
+        rd.readAsDataURL(blob);
+      };
+      mr.start();
+      S.recTimer = setInterval(() => {
+        S.recSec++; $('rec-time').textContent = `0:${String(S.recSec).padStart(2, '0')} / 0:15`;
+        if (S.recSec >= 15) stopAndSendVoice();
+      }, 1000);
+    } catch { toast('Mic permission denied'); }
+  };
+  window.stopAndSendVoice = () => { clearInterval(S.recTimer); if (S.mediaRec && S.mediaRec.state !== 'inactive') S.mediaRec.stop(); };
+  window.cancelVoiceRec = (silent = false) => {
+    S.recCancel = true; clearInterval(S.recTimer);
+    if (S.mediaRec && S.mediaRec.state !== 'inactive') S.mediaRec.stop();
+    $('rec-bar').classList.add('hidden'); if (!silent) toast('Cancelled');
   };
 
   window.sendRoomPhoto = async (ev) => {
-    const file = ev.target.files?.[0]; ev.target.value = '';
-    if (!file || !S.activeRoomId) return;
+    const file = ev.target.files?.[0]; ev.target.value = ''; if (!file || !S.activeRoomId) return;
     toast('Compressing photo...');
     try {
       const url = await processImageFile(file, 720, 0.62);
       const r = S.rooms[S.activeRoomId];
-      const now = Date.now();
-      const m = {
-        id: uidGen('m'), type: 'media', mediaUrl: url,
-        senderId: S.me.uid, senderAddr: S.me.addr, senderName: S.me.maskName || S.me.name,
-        ts: now, exp: r.disappearMs ? now + r.disappearMs : 0
-      };
-      await pushMessage(S.activeRoomId, m, 'Photo');
+      await pushMessage(S.activeRoomId, { id: uidGen('m'), type: 'media', mediaUrl: url, senderId: S.me.uid, senderAddr: S.me.addr, senderName: S.me.maskName || S.me.name, ts: Date.now(), exp: r.disappearMs ? Date.now() + r.disappearMs : 0 }, 'Photo');
     } catch { toast('Photo upload failed'); }
   };
 
   window.sendPulsePing = async () => {
     if (!S.activeRoomId) return;
-    $('btn-pulse').classList.remove('pulse-hit'); void $('btn-pulse').offsetWidth; $('btn-pulse').classList.add('pulse-hit');
-    if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
-    const now = Date.now();
-    await pushMessage(S.activeRoomId, {
-      id: uidGen('m'), type: 'pulse',
-      senderId: S.me.uid, senderAddr: S.me.addr, senderName: S.me.maskName || S.me.name, ts: now
-    }, 'Silent pulse');
+    playSuperPulseFx('Super Pulse sent!');
+    const pid = uidGen('m'); S.seenPulseIds.add(pid);
+    await pushMessage(S.activeRoomId, { id: pid, type: 'pulse', senderId: S.me.uid, senderAddr: S.me.addr, senderName: S.me.maskName || S.me.name, ts: Date.now() }, 'Super Pulse');
   };
 
   window.openMsgActions = (rid, mid) => {
     const m = S.messages[rid]?.[mid]; if (!m) return;
-    const isMe = m.senderId === S.me.uid;
     openModal(`
       <div class="sheet-handle"></div>
       <div class="label">React</div>
-      <div class="row" style="flex-wrap:wrap;gap:6px">
-        ${REACTIONS.map(k => `<button class="btn btn-sm" onclick="toggleReact('${esc(rid)}','${esc(mid)}','${k}');closeModal()">${k}</button>`).join('')}
-      </div>
-      ${m.cipher ? `<div class="card-flat col" style="gap:4px"><div class="label">E2EE Raw Ciphertext (What DB Sees)</div><div class="mono muted" style="font-size:10.5px;word-break:break-all;max-height:90px;overflow-y:auto">${esc(m.cipher)}</div></div>` : ''}
-      ${isMe ? `<button class="btn btn-danger btn-full btn-sm" onclick="deleteMsg('${esc(rid)}','${esc(mid)}')">Delete Message</button>` : ''}
+      <div class="row" style="flex-wrap:wrap;gap:6px">${REACTIONS.map(k => `<button class="btn btn-sm" onclick="toggleReact('${esc(rid)}','${esc(mid)}','${k}');closeModal()">${k}</button>`).join('')}</div>
+      ${m.cipher ? `<div class="card-flat col" style="gap:4px"><div class="label">Raw E2EE Ciphertext</div><div class="mono muted" style="font-size:10.5px;word-break:break-all;max-height:85px;overflow-y:auto">${esc(m.cipher)}</div></div>` : ''}
+      ${m.senderId === S.me.uid ? `<button class="btn btn-danger btn-full btn-sm" onclick="deleteMsg('${esc(rid)}','${esc(mid)}')">Delete Message</button>` : ''}
     `);
   };
   window.toggleReact = async (rid, mid, key) => {
@@ -1941,157 +621,104 @@
     if (!m.reactions) m.reactions = {};
     let arr = Array.isArray(m.reactions[key]) ? [...m.reactions[key]] : [];
     if (arr.includes(S.me.uid)) arr = arr.filter(id => id !== S.me.uid); else arr.push(S.me.uid);
-    m.reactions[key] = arr;
-    renderActiveRoomMessages(false);
+    m.reactions[key] = arr; renderActiveRoomMessages(false);
     await fbReq(`vc_messages/${rid}/${mid}/reactions/${key}`, 'PUT', arr).catch(() => {});
   };
   window.deleteMsg = async (rid, mid) => {
     delete S.messages[rid]?.[mid]; closeModal(); renderActiveRoomMessages(false);
-    await fbReq(`vc_messages/${rid}/${mid}`, 'DELETE').catch(() => {});
-    toast('Deleted');
+    await fbReq(`vc_messages/${rid}/${mid}`, 'DELETE').catch(() => {}); toast('Deleted');
   };
 
   window.openRoomSettings = () => {
     const r = S.rooms[S.activeRoomId]; if (!r) return;
     openModal(`
       <div class="sheet-handle"></div>
-      <div class="row-between">
-        <div style="font-weight:700;font-size:16px">Room Settings</div>
-        <button class="btn btn-sm" onclick="copyText('${esc(r.code || '')}')">Code: ${esc(r.code || '')}</button>
-      </div>
+      <div class="row-between"><div style="font-weight:700;font-size:16px">Room Settings</div><button class="btn btn-sm" onclick="copyText('${esc(r.code||'')}')">Code: ${esc(r.code||'')}</button></div>
       <div class="label">Instagram-Style Chat Theme</div>
       <div class="theme-grid">
-        ${Object.entries(ROOM_THEMES).map(([k, t]) => `
-          <button class="theme-card ${(r.theme || 'obsidian') === k ? 'active' : ''}" onclick="setRoomTheme('${k}')">
-            <span class="theme-swatch" style="background:${t.swatch}"></span>
-            <span style="font-size:12.5px;font-weight:500">${t.name}</span>
-          </button>`).join('')}
+        ${Object.entries(ROOM_THEMES).map(([k, t]) => `<button class="theme-card ${(r.theme||'obsidian')===k?'active':''}" onclick="setRoomTheme('${k}')"><span class="theme-swatch" style="background:${t.swatch}"></span><span style="font-size:12.5px;font-weight:500">${t.name}</span></button>`).join('')}
       </div>
       <div class="label">Disappearing Messages</div>
-      <select id="rm-ttl" onchange="setRoomTtl(this.value)">
-        <option value="0" ${!r.disappearMs ? 'selected' : ''}>Off (keep messages)</option>
-        <option value="300000" ${r.disappearMs === 300000 ? 'selected' : ''}>5 minutes</option>
-        <option value="3600000" ${r.disappearMs === 3600000 ? 'selected' : ''}>1 hour</option>
-        <option value="86400000" ${r.disappearMs === 86400000 ? 'selected' : ''}>24 hours</option>
+      <select onchange="setRoomTtl(this.value)">
+        <option value="0" ${!r.disappearMs?'selected':''}>Off</option>
+        <option value="300000" ${r.disappearMs===300000?'selected':''}>5 minutes</option>
+        <option value="3600000" ${r.disappearMs===3600000?'selected':''}>1 hour</option>
+        <option value="86400000" ${r.disappearMs===86400000?'selected':''}>24 hours</option>
       </select>
       <div class="label">Ambient Vibe (Web Audio)</div>
-      <div class="row" style="flex-wrap:wrap;gap:6px">
-        ${['off', 'rain', 'drone', 'lofi'].map(v => `<button class="btn btn-sm ${S.activeVibe === v ? 'btn-primary' : ''}" onclick="setAmbientVibe('${v}')">${v.toUpperCase()}</button>`).join('')}
-      </div>
+      <div class="row" style="flex-wrap:wrap;gap:6px">${['off','rain','drone','lofi'].map(v => `<button class="btn btn-sm ${S.activeVibe===v?'btn-primary':''}" onclick="setAmbientVibe('${v}')">${v.toUpperCase()}</button>`).join('')}</div>
     `);
   };
-  window.setRoomTheme = async (k) => {
-    const r = S.rooms[S.activeRoomId]; if (!r) return;
-    r.theme = k; applyRoomTheme(k); openRoomSettings();
-    await fbReq(`vc_rooms/${r.id}`, 'PATCH', { theme: k }).catch(() => {});
-  };
-  window.setRoomTtl = async (val) => {
-    const r = S.rooms[S.activeRoomId]; if (!r) return;
-    r.disappearMs = Number(val) || 0;
-    $('rm-sub').textContent = `AES-256 E2EE · Code ${r.code || ''}${r.disappearMs ? ' · Auto-delete ' + Math.round(r.disappearMs / 60000) + 'm' : ''}`;
-    await fbReq(`vc_rooms/${r.id}`, 'PATCH', { disappearMs: r.disappearMs }).catch(() => {});
-    toast('Timer updated');
-  };
+  window.setRoomTheme = async (k) => { const r = S.rooms[S.activeRoomId]; if (!r) return; r.theme = k; applyRoomTheme(k); openRoomSettings(); await fbReq(`vc_rooms/${r.id}`, 'PATCH', { theme: k }).catch(() => {}); };
+  window.setRoomTtl = async (val) => { const r = S.rooms[S.activeRoomId]; if (!r) return; r.disappearMs = Number(val) || 0; await fbReq(`vc_rooms/${r.id}`, 'PATCH', { disappearMs: r.disappearMs }).catch(() => {}); toast('Timer updated'); };
 
-  // ---------------- WEB AUDIO AMBIENT VIBE ----------------
-  function stopAmbientVibe() {
-    S.activeVibe = 'off';
-    try { S.audioNodes?.stop?.(); S.audioCtx?.close(); } catch {}
-    S.audioCtx = null; S.audioNodes = null;
-  }
+  function stopAmbientVibe() { S.activeVibe = 'off'; try { S.audioNodes?.stop?.(); S.audioCtx?.close(); } catch {} S.audioCtx = null; S.audioNodes = null; }
   window.setAmbientVibe = (mode) => {
-    stopAmbientVibe();
-    S.activeVibe = mode;
+    stopAmbientVibe(); S.activeVibe = mode;
     if (mode !== 'off') {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const gain = ctx.createGain(); gain.gain.value = 0.04; gain.connect(ctx.destination);
         if (mode === 'rain' || mode === 'lofi') {
-          const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-          const data = buf.getChannelData(0);
-          let last = 0;
-          for (let i = 0; i < data.length; i++) {
-            const white = Math.random() * 2 - 1;
-            data[i] = (last + (0.04 * white)) / 1.04; last = data[i];
-          }
+          const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0); let last = 0;
+          for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; d[i] = (last + 0.04 * w) / 1.04; last = d[i]; }
           const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
           const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = mode === 'rain' ? 900 : 420;
-          src.connect(flt); flt.connect(gain); src.start();
-          S.audioNodes = { stop: () => src.stop() };
+          src.connect(flt); flt.connect(gain); src.start(); S.audioNodes = { stop: () => src.stop() };
         } else {
           const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
-          o1.type = 'sine'; o1.frequency.value = 110;
-          o2.type = 'triangle'; o2.frequency.value = 164.8;
-          o1.connect(gain); o2.connect(gain); o1.start(); o2.start();
-          S.audioNodes = { stop: () => { o1.stop(); o2.stop(); } };
+          o1.type = 'sine'; o1.frequency.value = 110; o2.type = 'triangle'; o2.frequency.value = 164.8;
+          o1.connect(gain); o2.connect(gain); o1.start(); o2.start(); S.audioNodes = { stop: () => { o1.stop(); o2.stop(); } };
         }
         S.audioCtx = ctx;
-      } catch { toast('Audio blocked on this browser'); }
+      } catch { toast('Audio blocked'); }
     }
     openRoomSettings();
   };
 
-  // ---------------- SNAPCHAT-STYLE SNAPS ----------------
-  function stopCamera() {
-    if (S.camStream) { S.camStream.getTracks().forEach(t => t.stop()); S.camStream = null; }
-  }
-  window.openSnapCamera = async () => {
+  // ---------------- SNAPS ----------------
+  function stopCamera() { if (S.camStream) { S.camStream.getTracks().forEach(t => t.stop()); S.camStream = null; } }
+  window.openSnapCamera = () => {
     S.camCaptured = null; S.camSnapMode = 'once';
     showOverlay(`
       <div class="row-between" style="padding:calc(12px + var(--safe-top)) 14px 10px;background:#0a0a0c">
         <button class="icon-btn" onclick="closeOverlay()"><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
         <strong style="font-size:14px">Snap Camera</strong>
-        <button class="icon-btn" onclick="flipSnapCam()" title="Flip"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+        <button class="icon-btn" onclick="flipSnapCam()"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
       </div>
       <div style="flex:1;position:relative;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center">
         <video id="cam-video" autoplay playsinline muted></video>
         <img id="cam-prev" class="hidden" style="width:100%;height:100%;object-fit:contain" />
         <div id="cam-fallback" class="hidden col" style="align-items:center;gap:10px;padding:24px;text-align:center">
-          <div class="muted" style="font-size:13px">Camera unavailable — pick a photo from gallery</div>
+          <div class="muted" style="font-size:13px">Camera unavailable — pick from gallery</div>
           <label class="btn btn-primary">Choose Photo<input type="file" accept="image/*" capture="environment" class="hidden" onchange="snapGalleryPick(event)"/></label>
         </div>
       </div>
       <div style="padding:14px 14px calc(18px + var(--safe-bottom));background:#0a0a0c;display:flex;flex-direction:column;gap:12px">
-        <div class="seg-tabs">
-          ${[['once','View Once'],['5s','5s'],['10s','10s'],['keep','Keep']].map(([k,l]) => `<button class="seg-tab ${S.camSnapMode===k?'active':''}" onclick="setSnapMode(this,'${k}')">${l}</button>`).join('')}
-        </div>
+        <div class="seg-tabs">${[['once','View Once'],['5s','5s'],['10s','10s'],['keep','Keep']].map(([k,l]) => `<button class="seg-tab ${S.camSnapMode===k?'active':''}" onclick="setSnapMode(this,'${k}')">${l}</button>`).join('')}</div>
         <div class="row-between" id="cam-ctrl-live">
           <label class="btn btn-sm">Gallery<input type="file" accept="image/*" class="hidden" onchange="snapGalleryPick(event)"/></label>
           <button onclick="captureSnapFrame()" style="width:62px;height:62px;border-radius:50%;border:4px solid #fff;background:var(--accent)"></button>
           <div style="width:64px"></div>
         </div>
-        <div class="row hidden" id="cam-ctrl-send">
-          <button class="btn grow" onclick="retakeSnap()">Retake</button>
-          <button class="btn btn-primary grow" onclick="sendCapturedSnap()">Send Snap</button>
-        </div>
+        <div class="row hidden" id="cam-ctrl-send"><button class="btn grow" onclick="retakeSnap()">Retake</button><button class="btn btn-primary grow" onclick="sendCapturedSnap()">Send Snap</button></div>
       </div>
     `);
     startSnapCam();
   };
   async function startSnapCam() {
     stopCamera();
-    try {
-      const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.camFacing }, audio: false });
-      S.camStream = st;
-      const v = $('cam-video'); if (v) { v.srcObject = st; $('cam-fallback').classList.add('hidden'); }
-    } catch {
-      $('cam-video')?.classList.add('hidden');
-      $('cam-fallback')?.classList.remove('hidden');
-    }
+    try { const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.camFacing }, audio: false }); S.camStream = st; if ($('cam-video')) { $('cam-video').srcObject = st; $('cam-fallback').classList.add('hidden'); } }
+    catch { $('cam-video')?.classList.add('hidden'); $('cam-fallback')?.classList.remove('hidden'); }
   }
   window.flipSnapCam = () => { S.camFacing = S.camFacing === 'user' ? 'environment' : 'user'; startSnapCam(); };
-  window.setSnapMode = (btn, mode) => {
-    S.camSnapMode = mode;
-    btn.parentElement.querySelectorAll('.seg-tab').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-  };
+  window.setSnapMode = (btn, mode) => { S.camSnapMode = mode; btn.parentElement.querySelectorAll('.seg-tab').forEach(b => b.classList.remove('active')); btn.classList.add('active'); };
   window.captureSnapFrame = async () => {
-    const v = $('cam-video'); if (!v || !v.videoWidth) return toast('Camera still loading');
-    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
-    c.getContext('2d').drawImage(v, 0, 0);
+    const v = $('cam-video'); if (!v || !v.videoWidth) return toast('Camera loading');
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
     S.camCaptured = await compressToDataUrl(c, 700, 0.58);
-    $('cam-prev').src = S.camCaptured; $('cam-prev').classList.remove('hidden');
-    v.classList.add('hidden'); $('cam-ctrl-live').classList.add('hidden'); $('cam-ctrl-send').classList.remove('hidden');
+    $('cam-prev').src = S.camCaptured; $('cam-prev').classList.remove('hidden'); v.classList.add('hidden');
+    $('cam-ctrl-live').classList.add('hidden'); $('cam-ctrl-send').classList.remove('hidden');
   };
   window.snapGalleryPick = async (ev) => {
     const f = ev.target.files?.[0]; if (!f) return;
@@ -2100,24 +727,14 @@
     $('cam-video')?.classList.add('hidden'); $('cam-fallback')?.classList.add('hidden');
     $('cam-ctrl-live').classList.add('hidden'); $('cam-ctrl-send').classList.remove('hidden');
   };
-  window.retakeSnap = () => {
-    S.camCaptured = null; $('cam-prev').classList.add('hidden'); $('cam-video').classList.remove('hidden');
-    $('cam-ctrl-live').classList.remove('hidden'); $('cam-ctrl-send').classList.add('hidden');
-  };
+  window.retakeSnap = () => { S.camCaptured = null; $('cam-prev').classList.add('hidden'); $('cam-video').classList.remove('hidden'); $('cam-ctrl-live').classList.remove('hidden'); $('cam-ctrl-send').classList.add('hidden'); };
   window.sendCapturedSnap = async () => {
     if (!S.camCaptured || !S.activeRoomId) return;
-    const now = Date.now();
-    await pushMessage(S.activeRoomId, {
-      id: uidGen('m'), type: 'snap', snapMode: S.camSnapMode, mediaUrl: S.camCaptured,
-      senderId: S.me.uid, senderAddr: S.me.addr, senderName: S.me.maskName || S.me.name,
-      ts: now, openedBy: {}, burned: false
-    }, `Snap (${S.camSnapMode})`);
-    closeOverlay();
-    toast('Snap sent');
+    await pushMessage(S.activeRoomId, { id: uidGen('m'), type: 'snap', snapMode: S.camSnapMode, mediaUrl: S.camCaptured, senderId: S.me.uid, senderAddr: S.me.addr, senderName: S.me.maskName || S.me.name, ts: Date.now(), openedBy: {}, burned: false }, `Snap (${S.camSnapMode})`);
+    closeOverlay(); toast('Snap sent');
   };
-
-  window.viewSnap = async (rid, mid) => {
-    const m = S.messages[rid]?.[mid]; if (!m || !m.mediaUrl) return;
+  window.viewSnap = (rid, mid) => {
+    const m = S.messages[rid]?.[mid]; if (!m || !safeImg(m.mediaUrl)) return;
     const secs = m.snapMode === '5s' ? 5 : m.snapMode === '10s' ? 10 : m.snapMode === 'once' ? 6 : 12;
     const stamp = `${S.me.addr} · ${fmtTime(Date.now())}`;
     showOverlay(`
@@ -2130,293 +747,272 @@
         <img src="${esc(m.mediaUrl)}" style="max-width:100%;max-height:100%;object-fit:contain" />
         ${S.ghost.canary ? `<div style="position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:1fr 1fr;align-content:space-around;justify-items:center;opacity:.14;transform:rotate(-20deg)"><span class="mono">${esc(stamp)}</span><span class="mono">${esc(stamp)}</span><span class="mono">${esc(stamp)}</span><span class="mono">${esc(stamp)}</span></div>` : ''}
       </div>
-      <div class="dim" style="text-align:center;padding:10px 14px calc(16px + var(--safe-bottom));font-size:11.5px">${m.snapMode === 'keep' ? 'Kept in chat' : 'Payload wipes automatically after viewing'}</div>
+      <div class="dim" style="text-align:center;padding:10px 14px calc(16px + var(--safe-bottom));font-size:11.5px">${m.snapMode==='keep'?'Kept in chat':'Wipes after viewing'}</div>
     `);
-    let left = secs * 10;
-    clearInterval(S.storyTimer);
+    let left = secs * 10; clearInterval(S.storyTimer);
     S.storyTimer = setInterval(() => {
-      left--;
-      const bar = $('snap-bar'), sEl = $('snap-sec');
-      if (bar) bar.style.width = `${((secs * 10 - left) / (secs * 10)) * 100}%`;
-      if (sEl) sEl.textContent = `${Math.max(0, Math.ceil(left / 10))}s`;
+      left--; if ($('snap-bar')) $('snap-bar').style.width = `${((secs*10-left)/(secs*10))*100}%`;
+      if ($('snap-sec')) $('snap-sec').textContent = `${Math.max(0, Math.ceil(left/10))}s`;
       if (left <= 0) finishSnapView(rid, mid);
     }, 100);
   };
   window.finishSnapView = async (rid, mid) => {
-    clearInterval(S.storyTimer);
-    closeOverlay();
+    clearInterval(S.storyTimer); closeOverlay();
     const m = S.messages[rid]?.[mid]; if (!m) return;
     if (m.snapMode !== 'keep' && m.senderId !== S.me.uid) {
-      if (!m.openedBy) m.openedBy = {};
-      m.openedBy[S.me.uid] = Date.now();
-      m.burned = true; m.mediaUrl = '';
+      if (!m.openedBy) m.openedBy = {}; m.openedBy[S.me.uid] = Date.now(); m.burned = true; m.mediaUrl = '';
       renderActiveRoomMessages(false);
       await fbReq(`vc_messages/${rid}/${mid}`, 'PATCH', { burned: true, mediaUrl: '', openedBy: m.openedBy }).catch(() => {});
     }
   };
 
-  // ---------------- 24-HOUR STORIES (stored under vc_messages/__stories for seamless Rules compatibility!) ----------------
+  // ---------------- STORIES ----------------
   function getStoriesObj() {
-    const raw = S.messages.__stories;
-    if (!raw || typeof raw !== 'object') return [];
+    const raw = S.messages.__stories; if (!raw || typeof raw !== 'object') return [];
     const now = Date.now();
     return Object.values(raw).filter(s => s && s.id && (now - (s.ts || 0) < 86400000)).sort((a, b) => (b.ts || 0) - (a.ts || 0));
   }
   function canViewStory(s) {
     if (!S.me || !s) return false;
-    if (s.ownerId === S.me.uid) return true;
-    if (s.audience === 'public') return true;
-    if (s.audience === 'close') {
-      const owner = S.users[s.ownerId];
-      return owner && Array.isArray(owner.closeFriends) && owner.closeFriends.includes(S.me.addr);
-    }
-    if (s.audience === 'selected') {
-      return Array.isArray(s.selected) && s.selected.includes(S.me.addr);
-    }
+    if (s.ownerId === S.me.uid || s.audience === 'public') return true;
+    if (s.audience === 'close') { const o = S.users[s.ownerId]; return o && Array.isArray(o.closeFriends) && o.closeFriends.includes(S.me.addr); }
+    if (s.audience === 'selected') return Array.isArray(s.selected) && s.selected.includes(S.me.addr);
     return false;
   }
   function renderMiniStories() {
     const list = getStoriesObj().filter(canViewStory);
-    const addBtn = `
-      <button class="story-bubble" onclick="openCreateStorySheet()">
-        <div class="story-ring"><div class="story-ring-in" style="color:var(--accent)">+</div></div>
-        <span class="truncate muted" style="font-size:10.5px;width:62px;text-align:center">Add Story</span>
-      </button>`;
+    const addBtn = `<button class="story-bubble" onclick="openCreateStorySheet()"><div class="story-ring"><div class="story-ring-in" style="color:var(--accent)">+</div></div><span class="truncate muted" style="font-size:10.5px;width:60px;text-align:center">Add Story</span></button>`;
     const bubbles = list.slice(0, 12).map(s => {
       const seen = s.viewers && s.viewers[S.me.uid];
       const cls = seen ? 'seen' : s.audience === 'close' ? 'close' : s.audience === 'selected' ? 'selected' : 'public';
-      return `
-        <button class="story-bubble" onclick="viewStory('${esc(s.id)}')">
-          <div class="story-ring ${cls}"><div class="story-ring-in">${s.mediaUrl ? `<img src="${esc(s.mediaUrl)}" />` : esc(initials(s.ownerName))}</div></div>
-          <span class="truncate muted" style="font-size:10.5px;width:62px;text-align:center">${esc(s.ownerId === S.me.uid ? 'You' : s.ownerName)}</span>
-        </button>`;
+      const oU = S.users[s.ownerId];
+      const media = safeImg(s.mediaUrl);
+      return `<button class="story-bubble" onclick="viewStory('${esc(s.id)}')"><div class="story-ring ${cls}"><div class="story-ring-in">${media ? `<img src="${esc(media)}"/>` : avatarHtml(oU, s.ownerName)}</div></div><span class="truncate muted" style="font-size:10.5px;width:60px;text-align:center">${esc(s.ownerId===S.me.uid?'You':s.ownerName)}</span></button>`;
     }).join('');
     $('story-mini-strip').innerHTML = addBtn + bubbles;
   }
   function renderStoriesFeed() {
     const list = getStoriesObj().filter(canViewStory);
-    if (!list.length) {
-      $('stories-feed').innerHTML = `<div class="card dim" style="text-align:center;font-size:13px">No active 24h stories right now. Post one for Public, Close Friends, or Selected addresses.</div>`;
-      return;
-    }
+    if (!list.length) { $('stories-feed').innerHTML = `<div class="card dim" style="text-align:center;font-size:13px">No active 24h stories right now.</div>`; return; }
     $('stories-feed').innerHTML = list.map(s => {
-      const audPill = s.audience === 'close' ? '<span class="pill green">Close Friends</span>' : s.audience === 'selected' ? '<span class="pill indigo">Selected</span>' : '<span class="pill amber">Public</span>';
-      const vCount = s.viewers ? Object.keys(s.viewers).length : 0;
+      const audPill = s.audience==='close'?'<span class="pill green">Close Friends</span>':s.audience==='selected'?'<span class="pill indigo">Selected</span>':'<span class="pill amber">Public</span>';
+      const vc = s.viewers ? Object.keys(s.viewers).length : 0;
+      const oU = S.users[s.ownerId];
       return `
         <div class="card" onclick="viewStory('${esc(s.id)}')" style="cursor:pointer">
           <div class="row-between">
-            <div class="row" style="gap:10px">
-              <div class="avatar sm">${esc(initials(s.ownerName))}</div>
-              <div>
-                <div style="font-weight:600;font-size:13.5px">${esc(s.ownerName)} ${s.ownerId === S.me.uid ? '(You)' : ''}</div>
-                <div class="dim" style="font-size:11px">${fmtAgo(s.ts)} ago · ${vCount} view${vCount === 1 ? '' : 's'}</div>
-              </div>
-            </div>
+            <div class="row" style="gap:10px"><div class="avatar sm">${avatarHtml(oU, s.ownerName)}</div><div><div style="font-weight:600;font-size:13.5px">${esc(s.ownerName)}</div><div class="dim" style="font-size:11px">${fmtAgo(s.ts)} ago · ${vc} view${vc===1?'':'s'}</div></div></div>
             ${audPill}
           </div>
-          ${s.mediaUrl ? `<img src="${esc(s.mediaUrl)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;border:1px solid var(--border)" />` : ''}
-          ${s.text ? `<div style="font-size:14px;padding:10px 12px;border-radius:10px;background:${esc(s.bg || '#1c1c22')}">${esc(s.text)}</div>` : ''}
+          ${s.quote ? `<div class="card-flat" style="border-left:3px solid #6366f1;font-size:12.5px"><div class="dim" style="font-size:10px">ANON Q&A</div>${esc(s.quote)}</div>` : ''}
+          ${safeImg(s.mediaUrl) ? `<img src="${esc(s.mediaUrl)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;border:1px solid var(--border)" />` : ''}
+          ${s.text ? `<div style="font-size:14px;padding:10px 12px;border-radius:10px;background:${esc(s.bg||'#1c1c22')}">${esc(s.text)}</div>` : ''}
         </div>`;
     }).join('');
   }
-
-  window.openCreateStorySheet = () => {
-    S.storyDraftMedia = null; S.storyDraftAudience = 'public';
+  window.openCreateStorySheet = (prefillQuote = '') => {
+    S.storyDraftMedia = null; S.storyDraftAudience = 'public'; S.storyDraftAnonQuote = prefillQuote || '';
     openModal(`
       <div class="sheet-handle"></div>
-      <div style="font-size:16px;font-weight:700">Post 24h Story</div>
-      <textarea id="st-text" rows="3" placeholder="Write a thought, vibe, or caption..."></textarea>
+      <div style="font-size:16px;font-weight:700">${prefillQuote ? 'Reply Anon Note as Story' : 'Post 24h Story'}</div>
+      ${prefillQuote ? `<div class="card-flat" style="border-left:3px solid #6366f1;font-size:12.5px"><div class="dim" style="font-size:10px">ANONYMOUS NOTE</div>${esc(prefillQuote)}</div>` : ''}
+      <textarea id="st-text" rows="3" placeholder="${prefillQuote ? 'Write your reply...' : 'Caption, thought, or vibe...'}"></textarea>
       <div class="row">
         <label class="btn btn-sm grow">Add Photo<input type="file" accept="image/*" class="hidden" onchange="storyPickPhoto(event)"/></label>
-        <select id="st-bg" class="grow">
-          <option value="#1c1c22">Obsidian Card</option>
-          <option value="#2b1b12">Warm Amber Card</option>
-          <option value="#12261e">Deep Pine Card</option>
-          <option value="#171b30">Midnight Slate Card</option>
-        </select>
+        <select id="st-bg" class="grow"><option value="#1c1c22">Obsidian</option><option value="#2b1b12">Warm Amber</option><option value="#12261e">Deep Pine</option><option value="#171b30">Midnight Slate</option></select>
       </div>
       <div id="st-media-prev" class="hidden" style="font-size:12px;color:var(--ok)">Photo attached</div>
-      <div class="label">Who can see this?</div>
+      <div class="label">Audience</div>
       <div class="seg-tabs">
         <button class="seg-tab active" onclick="setStoryAud(this,'public')">Public</button>
         <button class="seg-tab" onclick="setStoryAud(this,'close')">Close Friends</button>
         <button class="seg-tab" onclick="setStoryAud(this,'selected')">Selected</button>
       </div>
-      <input id="st-selected" class="hidden" placeholder="Comma addresses e.g. sam#1234, raj#9910" />
+      <input id="st-selected" class="hidden" placeholder="Comma addresses e.g. sam#1234" />
       <button class="btn btn-primary btn-full" onclick="publishStory()">Publish Story</button>
     `);
   };
-  window.storyPickPhoto = async (ev) => {
-    const f = ev.target.files?.[0]; if (!f) return;
-    S.storyDraftMedia = await processImageFile(f, 720, 0.62);
-    $('st-media-prev').classList.remove('hidden');
-  };
-  window.setStoryAud = (btn, aud) => {
-    S.storyDraftAudience = aud;
-    btn.parentElement.querySelectorAll('.seg-tab').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    $('st-selected').classList.toggle('hidden', aud !== 'selected');
-  };
+  window.storyPickPhoto = async (ev) => { const f = ev.target.files?.[0]; if (!f) return; S.storyDraftMedia = await processImageFile(f, 720, 0.62); $('st-media-prev').classList.remove('hidden'); };
+  window.setStoryAud = (btn, aud) => { S.storyDraftAudience = aud; btn.parentElement.querySelectorAll('.seg-tab').forEach(b => b.classList.remove('active')); btn.classList.add('active'); $('st-selected').classList.toggle('hidden', aud !== 'selected'); };
   window.publishStory = async () => {
     const text = ($('st-text').value || '').trim();
-    if (!text && !S.storyDraftMedia) return toast('Add text or a photo first');
+    if (!text && !S.storyDraftMedia && !S.storyDraftAnonQuote) return toast('Add text or photo first');
     const selected = ($('st-selected').value || '').split(',').map(x => x.trim()).filter(Boolean);
     const sid = uidGen('st');
-    const st = {
-      id: sid, ownerId: S.me.uid, ownerAddr: S.me.addr,
-      ownerName: S.storyDraftAudience === 'public' ? (S.me.maskName || S.me.name) : (S.me.innerName || S.me.name),
-      igHandle: S.me.igHandle || '', text, bg: $('st-bg').value, mediaUrl: S.storyDraftMedia || '',
-      audience: S.storyDraftAudience, selected, ts: Date.now(), viewers: {}
-    };
-    if (!S.messages.__stories) S.messages.__stories = {};
-    S.messages.__stories[sid] = st; persistLocal();
+    const st = { id: sid, ownerId: S.me.uid, ownerAddr: S.me.addr, ownerName: S.storyDraftAudience==='public'?(S.me.maskName||S.me.name):(S.me.innerName||S.me.name), igHandle: S.me.igHandle||'', quote: S.storyDraftAnonQuote||'', text, bg: $('st-bg').value, mediaUrl: S.storyDraftMedia||'', audience: S.storyDraftAudience, selected, ts: Date.now(), viewers: {} };
+    if (!S.messages.__stories) S.messages.__stories = {}; S.messages.__stories[sid] = st; S.storyDraftAnonQuote = ''; persistLocal();
     closeModal(); renderMiniStories(); renderStoriesFeed();
-    await fbReq(`vc_messages/__stories/${sid}`, 'PUT', st).catch(() => {});
-    toast('Story posted');
+    await fbReq(`vc_messages/__stories/${sid}`, 'PUT', st).catch(() => {}); toast('Story posted');
   };
-
-  window.viewStory = async (sid) => {
+  window.viewStory = (sid) => {
     const s = S.messages.__stories?.[sid]; if (!s) return;
     if (s.ownerId !== S.me.uid && !S.ghost.hideRead) {
-      if (!s.viewers) s.viewers = {};
-      s.viewers[S.me.uid] = S.me.addr;
+      if (!s.viewers) s.viewers = {}; s.viewers[S.me.uid] = S.me.addr;
       fbReq(`vc_messages/__stories/${sid}/viewers/${S.me.uid}`, 'PUT', S.me.addr).catch(() => {});
     }
-    const viewerList = s.viewers ? Object.values(s.viewers) : [];
+    const vl = s.viewers ? Object.values(s.viewers) : [];
+    const oU = S.users[s.ownerId];
     showOverlay(`
       <div style="padding:calc(12px + var(--safe-top)) 14px 8px;background:#0a0a0c">
         <div class="progress-track" style="margin-bottom:10px"><div class="progress-fill" id="st-bar"></div></div>
         <div class="row-between">
-          <div class="row" style="gap:9px">
-            <div class="avatar sm">${esc(initials(s.ownerName))}</div>
-            <div><strong style="font-size:13.5px">${esc(s.ownerName)}</strong><div class="dim" style="font-size:11px">${fmtAgo(s.ts)} ago · ${esc(s.audience)}</div></div>
-          </div>
+          <div class="row" style="gap:9px"><div class="avatar sm">${avatarHtml(oU, s.ownerName)}</div><div><strong style="font-size:13.5px">${esc(s.ownerName)}</strong><div class="dim" style="font-size:11px">${fmtAgo(s.ts)} ago · ${esc(s.audience)}</div></div></div>
           <div class="row" style="gap:4px">
             <button class="btn btn-sm" onclick="exportStory916('${esc(sid)}')">9:16 IG</button>
-            ${s.ownerId === S.me.uid ? `<button class="btn btn-danger btn-sm" onclick="deleteStory('${esc(sid)}')">Del</button>` : ''}
+            ${s.ownerId===S.me.uid?`<button class="btn btn-danger btn-sm" onclick="deleteStory('${esc(sid)}')">Del</button>`:''}
             <button class="icon-btn" onclick="closeOverlay()"><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
           </div>
         </div>
       </div>
-      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:14px;background:${esc(s.bg || '#111114')}">
-        ${s.mediaUrl ? `<img src="${esc(s.mediaUrl)}" style="max-width:100%;max-height:60dvh;border-radius:14px;object-fit:contain" />` : ''}
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:14px;background:${esc(s.bg||'#111114')}">
+        ${s.quote ? `<div style="background:#1c1c28;border:1px solid #6366f1;padding:14px 16px;border-radius:14px;max-width:320px;text-align:center"><div class="dim" style="font-size:10px;letter-spacing:1px;margin-bottom:4px">ANONYMOUS</div><div style="font-size:16px">${esc(s.quote)}</div></div>` : ''}
+        ${safeImg(s.mediaUrl) ? `<img src="${esc(s.mediaUrl)}" style="max-width:100%;max-height:55dvh;border-radius:14px;object-fit:contain" />` : ''}
         ${s.text ? `<div style="font-size:20px;font-weight:600;text-align:center;line-height:1.4;max-width:340px">${esc(s.text)}</div>` : ''}
         ${s.igHandle ? `<div class="pill amber">${esc(s.igHandle)}</div>` : ''}
       </div>
       <div style="padding:12px 14px calc(18px + var(--safe-bottom));background:#0a0a0c">
-        ${s.ownerId === S.me.uid ? `<div class="dim" style="font-size:12px">Viewed by (${viewerList.length}): ${viewerList.length ? esc(viewerList.join(', ')) : 'No views yet'}</div>` : `
-        <div class="row">
-          <input id="st-reply" placeholder="Reply privately..." class="grow" />
-          <button class="btn btn-primary btn-sm" onclick="replyStory('${esc(sid)}')">Send</button>
-        </div>`}
+        ${s.ownerId===S.me.uid?`<div class="dim" style="font-size:12px">Viewed by (${vl.length}): ${vl.length?esc(vl.join(', ')):'No views yet'}</div>`:`<div class="row"><input id="st-reply" placeholder="Reply privately..." class="grow"/><button class="btn btn-primary btn-sm" onclick="replyStory('${esc(sid)}')">Send</button></div>`}
       </div>
     `);
     let p = 0; clearInterval(S.storyTimer);
-    S.storyTimer = setInterval(() => {
-      p += 1.6; const b = $('st-bar'); if (b) b.style.width = Math.min(100, p) + '%';
-      if (p >= 100) closeOverlay();
-    }, 100);
+    S.storyTimer = setInterval(() => { p += 1.6; if ($('st-bar')) $('st-bar').style.width = Math.min(100, p) + '%'; if (p >= 100) closeOverlay(); }, 100);
   };
-  window.deleteStory = async (sid) => {
-    delete S.messages.__stories?.[sid]; closeOverlay(); renderMiniStories(); renderStoriesFeed();
-    await fbReq(`vc_messages/__stories/${sid}`, 'DELETE').catch(() => {});
-    toast('Story deleted');
-  };
+  window.deleteStory = async (sid) => { delete S.messages.__stories?.[sid]; closeOverlay(); renderMiniStories(); renderStoriesFeed(); await fbReq(`vc_messages/__stories/${sid}`, 'DELETE').catch(() => {}); };
   window.replyStory = async (sid) => {
-    const s = S.messages.__stories?.[sid]; const txt = ($('st-reply')?.value || '').trim();
-    if (!s || !txt) return;
-    closeOverlay();
-    let dm = Object.values(S.rooms).find(r => r.type === 'dm' && Array.isArray(r.members) && r.members.includes(S.me.uid) && r.members.includes(s.ownerId));
-    if (!dm) {
-      const rid = uidGen('r');
-      dm = { id: rid, type: 'dm', name: '', code: code6(), theme: 'obsidian', salt: uidGen('s'), members: [S.me.uid, s.ownerId], createdBy: S.me.uid, createdAt: Date.now(), lastMsgAt: Date.now(), lastMsgPreview: 'Story reply' };
-      S.rooms[rid] = dm; await fbReq(`vc_rooms/${rid}`, 'PUT', dm).catch(() => {});
-    }
+    const s = S.messages.__stories?.[sid], txt = ($('st-reply')?.value || '').trim(); if (!s || !txt) return;
+    closeOverlay(); await startDmByUid(s.ownerId);
+    const dm = S.rooms[S.activeRoomId]; if (!dm) return;
     const cipher = await encryptPayload(`Story reply: ${txt}`, getRoomSecret(dm), dm.salt || 'vc-salt-v1');
     await pushMessage(dm.id, { id: uidGen('m'), type: 'text', cipher, senderId: S.me.uid, senderAddr: S.me.addr, senderName: S.me.maskName || S.me.name, ts: Date.now() }, 'Story reply');
-    openRoom(dm.id);
   };
+  function drawWrapped(ctx, text, cx, startY, maxW, lineH, maxLines = 4) {
+    const words = String(text || '').split(/\s+/); let line = '', y = startY, count = 0;
+    for (const w of words) {
+      if (ctx.measureText(line + w).width > maxW && line) {
+        ctx.fillText(line.trim(), cx, y); line = w + ' '; y += lineH; count++;
+        if (count >= maxLines - 1) break;
+      } else line += w + ' ';
+    }
+    if (line.trim()) ctx.fillText(line.trim(), cx, y);
+  }
   window.exportStory916 = async (sid) => {
     const s = S.messages.__stories?.[sid]; if (!s) return;
-    const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
-    const ctx = c.getContext('2d');
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const ctx = c.getContext('2d');
     ctx.fillStyle = s.bg || '#111114'; ctx.fillRect(0, 0, 1080, 1920);
-    if (s.mediaUrl) {
-      await new Promise(res => {
-        const im = new Image(); im.crossOrigin = 'anonymous';
-        im.onload = () => {
-          const sc = Math.min(960 / im.width, 1180 / im.height);
-          const w = im.width * sc, h = im.height * sc;
-          ctx.drawImage(im, (1080 - w) / 2, 260, w, h); res();
-        };
-        im.onerror = res; im.src = s.mediaUrl;
-      });
+    if (s.quote) {
+      ctx.fillStyle = '#1c1c28'; ctx.strokeStyle = '#6366f1'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.roundRect(110, 380, 860, 330, 32); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#a5b4fc'; ctx.font = '600 28px monospace'; ctx.textAlign = 'center'; ctx.fillText('ANONYMOUS Q&A', 540, 455);
+      ctx.fillStyle = '#f4f4f6'; ctx.font = '500 38px sans-serif'; drawWrapped(ctx, s.quote, 540, 525, 760, 52, 3);
     }
-    ctx.fillStyle = '#f4f4f5'; ctx.textAlign = 'center';
+    if (safeImg(s.mediaUrl)) {
+      await new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { const sc = Math.min(940/im.width, 960/im.height); const w = im.width*sc, h = im.height*sc; ctx.drawImage(im, (1080-w)/2, s.quote?760:300, w, h); res(); }; im.onerror = res; im.src = s.mediaUrl; });
+    }
     if (s.text) {
-      ctx.font = '600 54px -apple-system, sans-serif';
-      const words = s.text.split(' '); let line = '', y = s.mediaUrl ? 1560 : 920;
-      for (const w of words) {
-        if (ctx.measureText(line + w).width > 880) { ctx.fillText(line.trim(), 540, y); line = w + ' '; y += 72; }
-        else line += w + ' ';
-      }
-      ctx.fillText(line.trim(), 540, y);
+      ctx.fillStyle = '#f4f4f5'; ctx.textAlign = 'center'; ctx.font = '600 54px -apple-system, sans-serif';
+      drawWrapped(ctx, s.text, 540, s.mediaUrl ? 1560 : 960, 880, 72, 4);
     }
-    ctx.fillStyle = '#d97706'; ctx.font = '600 34px monospace';
-    ctx.fillText(s.igHandle || s.ownerAddr || '', 540, 1800);
+    ctx.fillStyle = '#d97706'; ctx.font = '600 34px monospace'; ctx.textAlign = 'center'; ctx.fillText(s.igHandle || s.ownerAddr || '', 540, 1800);
     downloadOrShareCanvas(c, 'story-9x16.png');
   };
 
-  // ---------------- DEAD-DROP ONE-TIME INBOX (under vc_messages/__deaddrops) ----------------
+  // ---------------- ANONYMOUS Q&A (NGL-STYLE) + DEAD-DROP ----------------
+  window.switchDropTab = (sub) => {
+    S.dropSub = sub;
+    $('drop-tab-anon').classList.toggle('active', sub === 'anon');
+    $('drop-tab-dead').classList.toggle('active', sub === 'dead');
+    $('drop-anon-pane').classList.toggle('hidden', sub !== 'anon');
+    $('drop-dead-pane').classList.toggle('hidden', sub !== 'dead');
+  };
+  window.setAnonCat = (btn) => {
+    S.anonCat = btn.dataset.c;
+    $('anon-cat-row').querySelectorAll('button').forEach(b => b.classList.remove('amber'));
+    btn.classList.add('amber');
+  };
+  window.jumpToAnon = (code) => {
+    switchTab('drop'); switchDropTab('anon'); $('anon-target').value = code;
+  };
+  window.shareAnonPromptToRoom = async () => {
+    ensureMyAnonCode();
+    const rid = S.activeRoomId || 'r_lobby';
+    const r = S.rooms[rid]; if (!r) return;
+    const msg = `Drop anonymous questions, confessions ya roasts mere box mein — Code: ${S.me.anonCode} (Q&A tab -> Send Anonymously)`;
+    const cipher = await encryptPayload(msg, getRoomSecret(r), r.salt || 'vc-salt-v1');
+    await pushMessage(rid, { id: uidGen('m'), type: 'card', cardKind: 'shayari', cipher, senderId: S.me.uid, senderAddr: S.me.addr, senderName: S.me.maskName || S.me.name, ts: Date.now() }, `Anon Box: ${S.me.anonCode}`);
+    openRoom(rid);
+  };
+  function renderAnonTab() {
+    if (!S.me) return;
+    ensureMyAnonCode();
+    $('my-anon-code').textContent = S.me.anonCode || '------';
+    const sel = $('anon-pick'); const curVal = sel.value;
+    const others = Object.values(S.users).filter(u => u && u.uid !== S.me.uid && u.anonCode);
+    sel.innerHTML = `<option value="">Pick user...</option>` + others.map(u => `<option value="${esc(u.anonCode)}">${esc(getDisplayPersona(u).name)}</option>`).join('');
+    sel.value = curVal;
+
+    const raw = S.messages.__anon?.[S.me.anonCode] || {};
+    const list = Object.values(raw).filter(Boolean).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    $('anon-inbox').innerHTML = list.length ? list.map(a => `
+      <div class="card">
+        <div class="row-between"><span class="pill indigo">${esc(a.cat || 'Question')}</span><span class="dim" style="font-size:11px">${fmtAgo(a.ts)} ago</span></div>
+        <div style="font-size:14.5px;line-height:1.45;white-space:pre-wrap">${esc(a.text)}</div>
+        <div class="row">
+          <button class="btn btn-primary btn-sm grow" onclick="replyAnonAsStory('${esc(a.id)}')">Reply as Story</button>
+          <button class="btn btn-danger btn-sm" onclick="delAnonMsg('${esc(a.id)}')">Del</button>
+        </div>
+      </div>`).join('') : `<div class="card dim" style="text-align:center;font-size:12.5px">Abhi koi anonymous message nahi aaya. Apna Box Code share karo!</div>`;
+  }
+  window.replyAnonAsStory = (aid) => {
+    const a = S.messages.__anon?.[S.me?.anonCode]?.[aid];
+    if (a && a.text) openCreateStorySheet(a.text);
+  };
+  window.sendAnonMsg = async () => {
+    const code = ($('anon-target').value || '').trim().toUpperCase();
+    const text = ($('anon-text').value || '').trim();
+    if (!code || code.length < 4) return toast('Enter valid Box Code');
+    if (!text) return toast('Write a message first');
+    const aid = uidGen('an');
+    const obj = { id: aid, cat: S.anonCat || 'Question', text, ts: Date.now() };
+    if (!S.messages.__anon) S.messages.__anon = {};
+    if (!S.messages.__anon[code]) S.messages.__anon[code] = {};
+    S.messages.__anon[code][aid] = obj;
+    $('anon-text').value = '';
+    await fbReq(`vc_messages/__anon/${code}/${aid}`, 'PUT', obj).catch(() => {});
+    if (code === S.me.anonCode) renderAnonTab();
+    toast('Sent anonymously!');
+  };
+  window.delAnonMsg = async (aid) => {
+    delete S.messages.__anon?.[S.me.anonCode]?.[aid]; renderAnonTab();
+    await fbReq(`vc_messages/__anon/${S.me.anonCode}/${aid}`, 'DELETE').catch(() => {});
+  };
+
   window.createDeadDrop = async () => {
-    const txt = ($('drop-msg').value || '').trim();
-    if (!txt) return toast('Enter a secret note');
-    const code = dropCode6();
-    const cipher = await encryptPayload(txt, 'drop:' + code, 'vc-drop-v1');
-    const ttl = Number($('drop-ttl').value) || 86400000;
+    const txt = ($('drop-msg').value || '').trim(); if (!txt) return toast('Enter a secret note');
+    const code = boxCode6(), cipher = await encryptPayload(txt, 'drop:' + code, 'vc-drop-v1'), ttl = Number($('drop-ttl').value) || 86400000;
     const item = { id: code, cipher, fromAddr: S.me.addr, ts: Date.now(), exp: Date.now() + ttl, burned: false };
-    if (!S.messages.__deaddrops) S.messages.__deaddrops = {};
-    S.messages.__deaddrops[code] = item; persistLocal();
+    if (!S.messages.__deaddrops) S.messages.__deaddrops = {}; S.messages.__deaddrops[code] = item; persistLocal();
     await fbReq(`vc_messages/__deaddrops/${code}`, 'PUT', item).catch(() => {});
-    S.lastDropCode = code;
-    $('drop-msg').value = '';
-    $('drop-code-out').textContent = code;
-    $('drop-created').classList.remove('hidden');
-    renderDropHistory();
-    toast('Dead-Drop sealed: ' + code);
+    S.lastDropCode = code; $('drop-msg').value = ''; $('drop-code-out').textContent = code; $('drop-created').classList.remove('hidden');
+    renderDropHistory(); toast('Sealed: ' + code);
   };
   window.openDeadDrop = async () => {
-    const code = ($('drop-open-code').value || '').trim().toUpperCase();
-    if (!code) return toast('Enter a drop code');
-    let item = S.messages.__deaddrops?.[code];
-    try { const remote = await fbReq(`vc_messages/__deaddrops/${code}`); if (remote) item = remote; } catch {}
-    if (!item) return toast('Drop not found or already deleted');
-    if (item.burned) return toast('This drop was already burned');
-    if (item.exp && Date.now() > item.exp) return toast('This drop expired');
-    const plain = await decryptPayload(item.cipher, 'drop:' + code, 'vc-drop-v1');
+    const code = ($('drop-open-code').value || '').trim().toUpperCase(); if (!code) return toast('Enter drop code');
+    let item = S.messages.__deaddrops?.[code]; try { const rem = await fbReq(`vc_messages/__deaddrops/${code}`); if (rem) item = rem; } catch {}
+    if (!item || item.burned) return toast(!item ? 'Drop not found' : 'Already burned');
+    if (item.exp && Date.now() > item.exp) return toast('Drop expired');
     $('drop-from').textContent = 'From ' + (item.fromAddr || 'unknown');
-    $('drop-opened-text').textContent = plain;
+    $('drop-opened-text').textContent = await decryptPayload(item.cipher, 'drop:' + code, 'vc-drop-v1');
     $('drop-opened-box').classList.remove('hidden');
     item.burned = true; item.cipher = ''; item.burnedAt = Date.now();
-    if (S.messages.__deaddrops) S.messages.__deaddrops[code] = item;
     await fbReq(`vc_messages/__deaddrops/${code}`, 'PATCH', { burned: true, cipher: '', burnedAt: item.burnedAt }).catch(() => {});
-    renderDropHistory();
-    toast('Drop opened & burned forever');
+    renderDropHistory(); toast('Opened & burned forever');
   };
   function renderDropHistory() {
-    const raw = S.messages.__deaddrops || {};
-    const mine = Object.values(raw).filter(d => d && d.fromAddr === S.me.addr).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    $('drop-history').innerHTML = mine.length ? mine.map(d => `
-      <div class="card-flat row-between">
-        <div>
-          <span class="mono" style="font-weight:700">${esc(d.id)}</span>
-          <span class="dim" style="font-size:11px;margin-left:8px">${fmtAgo(d.ts)} ago</span>
-        </div>
-        <span class="pill ${d.burned ? 'red' : 'green'}">${d.burned ? 'BURNED' : 'SEALED'}</span>
-      </div>`).join('') : `<div class="dim" style="font-size:12.5px">No sealed drops created yet.</div>`;
+    const mine = Object.values(S.messages.__deaddrops || {}).filter(d => d && d.fromAddr === S.me.addr).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    $('drop-history').innerHTML = mine.length ? mine.map(d => `<div class="card-flat row-between"><div><span class="mono" style="font-weight:700">${esc(d.id)}</span><span class="dim" style="font-size:11px;margin-left:8px">${fmtAgo(d.ts)} ago</span></div><span class="pill ${d.burned?'red':'green'}">${d.burned?'BURNED':'SEALED'}</span></div>`).join('') : `<div class="dim" style="font-size:12.5px">No sealed drops yet.</div>`;
   }
 
-  // ---------------- MINI-GAMES ----------------
+  // ---------------- MINI-GAMES TAB ----------------
   window.spinRoast = (type) => {
     const names = ($('rr-names').value || '').split(',').map(s => s.trim()).filter(Boolean);
     const who = names.length ? names[Math.floor(Math.random() * names.length)] : (S.me.maskName || S.me.name);
@@ -2425,40 +1021,50 @@
     $('rr-out').style.color = '#f4f4f6';
   };
   window.startWordBomb = () => {
-    clearInterval(S.wbTimer);
-    $('wb-syll').textContent = SYLLABLES[Math.floor(Math.random() * SYLLABLES.length)];
+    clearInterval(S.wbTimer); $('wb-syll').textContent = SYLLABLES[Math.floor(Math.random() * SYLLABLES.length)];
     S.wbSec = 10; $('wb-timer').textContent = '10s';
-    S.wbTimer = setInterval(() => {
-      S.wbSec--; $('wb-timer').textContent = S.wbSec + 's';
-      if (S.wbSec <= 0) { clearInterval(S.wbTimer); $('wb-syll').textContent = 'BOOM!'; if (navigator.vibrate) navigator.vibrate(200); }
-    }, 1000);
+    S.wbTimer = setInterval(() => { S.wbSec--; $('wb-timer').textContent = S.wbSec + 's'; if (S.wbSec <= 0) { clearInterval(S.wbTimer); $('wb-syll').textContent = 'BOOM!'; if (navigator.vibrate) navigator.vibrate(200); } }, 1000);
   };
   window.stopWordBomb = () => { clearInterval(S.wbTimer); $('wb-timer').textContent = 'Stopped'; };
 
-  // ---------------- PROFILE, DUAL IDENTITY, CLOSE FRIENDS, PINS, GHOST ----------------
+  // ---------------- PROFILE, DUAL DP & SECURITY ----------------
+  window.uploadAvatar = async (ev, which) => {
+    const f = ev.target.files?.[0]; ev.target.value = ''; if (!f || !S.me) return;
+    toast('Updating DP...');
+    try {
+      const url = await compressToDataUrl(f, 200, 0.65, 42000);
+      const field = which === 'inner' ? 'avatarInner' : 'avatarMask';
+      S.me[field] = url; S.users[S.me.uid] = S.me; persistLocal(); renderProfile(); renderVibeNotes(); renderRooms();
+      await fbReq(`vc_users/${S.me.uid}`, 'PATCH', { [field]: url }).catch(() => {});
+      toast(which === 'inner' ? 'Close Friends DP saved!' : 'Public Mask DP saved!');
+    } catch { toast('DP upload failed'); }
+  };
+  window.clearAvatar = async (which) => {
+    const field = which === 'inner' ? 'avatarInner' : 'avatarMask';
+    S.me[field] = ''; renderProfile(); renderVibeNotes(); renderRooms();
+    await fbReq(`vc_users/${S.me.uid}`, 'PATCH', { [field]: '' }).catch(() => {});
+    toast('DP cleared');
+  };
+
   function renderProfile() {
     if (!S.me) return;
-    $('prof-av').textContent = initials(S.me.innerName || S.me.name);
+    const myDp = safeImg(S.me.avatarInner || S.me.avatarMask);
+    $('prof-av').innerHTML = myDp ? `<img src="${esc(myDp)}"/>` : esc(initials(S.me.innerName || S.me.name));
+    $('dp-mask-prev').innerHTML = safeImg(S.me.avatarMask) ? `<img src="${esc(S.me.avatarMask)}"/>` : esc(initials(S.me.maskName || S.me.name));
+    $('dp-inner-prev').innerHTML = safeImg(S.me.avatarInner) ? `<img src="${esc(S.me.avatarInner)}"/>` : esc(initials(S.me.innerName || S.me.name));
     $('prof-name').textContent = S.me.innerName || S.me.name;
     $('prof-addr').textContent = S.me.addr;
     $('prof-email').textContent = S.me.email;
     if (document.activeElement?.tagName !== 'INPUT') {
-      $('pf-mask-name').value = S.me.maskName || '';
-      $('pf-mask-bio').value = S.me.maskBio || '';
-      $('pf-inner-name').value = S.me.innerName || S.me.name || '';
-      $('pf-inner-bio').value = S.me.innerBio || '';
+      $('pf-mask-name').value = S.me.maskName || ''; $('pf-mask-bio').value = S.me.maskBio || '';
+      $('pf-inner-name').value = S.me.innerName || S.me.name || ''; $('pf-inner-bio').value = S.me.innerBio || '';
       $('pf-ig').value = S.me.igHandle || '';
-      $('pin-real').value = S.pins.real;
-      $('pin-decoy').value = S.pins.decoy;
-      $('pin-wipe').value = S.pins.wipe || '';
+      $('pin-real').value = S.pins.real; $('pin-decoy').value = S.pins.decoy; $('pin-wipe').value = S.pins.wipe || '';
       $('auto-lock-sel').value = String(S.pins.autoLockMs || 0);
-      $('cfg-fb').value = getFbUrl();
-      const cl = getCloudinary();
-      $('cfg-cl-name').value = cl.cloudName;
-      $('cfg-cl-preset').value = cl.preset;
+      $('cfg-fb').value = getFbUrl(); const cl = getCloudinary(); $('cfg-cl-name').value = cl.cloudName; $('cfg-cl-preset').value = cl.preset;
     }
     const cf = Array.isArray(S.me.closeFriends) ? S.me.closeFriends : [];
-    $('cf-list').innerHTML = cf.length ? cf.map(a => `<span class="pill green">${esc(a)} <button onclick="removeCloseFriend('${esc(a)}')" style="margin-left:4px;font-weight:700">×</button></span>`).join('') : `<span class="dim" style="font-size:12px">No Close Friends added yet.</span>`;
+    $('cf-list').innerHTML = cf.length ? cf.map(a => `<span class="pill green">${esc(a)} <button onclick="removeCloseFriend('${esc(a)}')" style="margin-left:4px;font-weight:700">×</button></span>`).join('') : `<span class="dim" style="font-size:12px">No Close Friends yet.</span>`;
     $('tg-online').classList.toggle('on', !!S.ghost.hideOnline);
     $('tg-read').classList.toggle('on', !!S.ghost.hideRead);
     $('tg-canary').classList.toggle('on', !!S.ghost.canary);
@@ -2471,180 +1077,111 @@
     $('prev-close').classList.toggle('active', mode === 'close');
     const nm = mode === 'stranger' ? (S.me.maskName || S.me.name) : (S.me.innerName || S.me.name);
     const bio = mode === 'stranger' ? (S.me.maskBio || 'No mask bio') : (S.me.innerBio || 'No inner bio');
+    const av = safeImg(mode === 'stranger' ? S.me.avatarMask : (S.me.avatarInner || S.me.avatarMask));
     const ig = mode === 'close' && S.me.igHandle ? `<span class="pill indigo" style="margin-top:4px">${esc(S.me.igHandle)}</span>` : '';
-    $('dual-preview-box').innerHTML = `<div class="avatar sm">${esc(initials(nm))}</div><div class="grow"><strong>${esc(nm)}</strong> <span class="dim mono" style="font-size:11px">${esc(S.me.addr)}</span><div class="muted" style="font-size:12px">${esc(bio)}</div>${ig}</div>`;
+    $('dual-preview-box').innerHTML = `<div class="avatar sm">${av ? `<img src="${esc(av)}"/>` : esc(initials(nm))}</div><div class="grow"><strong>${esc(nm)}</strong> <span class="dim mono" style="font-size:11px">${esc(S.me.addr)}</span><div class="muted" style="font-size:12px">${esc(bio)}</div>${ig}</div>`;
   };
   window.saveProfile = async () => {
-    let ig = $('pf-ig').value.trim();
-    if (ig && !ig.startsWith('@')) ig = '@' + ig;
-    const patch = {
-      maskName: $('pf-mask-name').value.trim() || S.me.name,
-      maskBio: $('pf-mask-bio').value.trim(),
-      innerName: $('pf-inner-name').value.trim() || S.me.name,
-      innerBio: $('pf-inner-bio').value.trim(),
-      igHandle: ig
-    };
+    let ig = $('pf-ig').value.trim(); if (ig && !ig.startsWith('@')) ig = '@' + ig;
+    const patch = { maskName: $('pf-mask-name').value.trim() || S.me.name, maskBio: $('pf-mask-bio').value.trim(), innerName: $('pf-inner-name').value.trim() || S.me.name, innerBio: $('pf-inner-bio').value.trim(), igHandle: ig };
     Object.assign(S.me, patch); S.users[S.me.uid] = S.me; persistLocal();
-    await fbReq(`vc_users/${S.me.uid}`, 'PATCH', patch).catch(() => {});
-    renderProfile(); toast('Identity saved');
+    await fbReq(`vc_users/${S.me.uid}`, 'PATCH', patch).catch(() => {}); renderProfile(); toast('Identity saved');
   };
   window.addCloseFriend = async () => {
     const a = ($('cf-input').value || '').trim(); if (!a) return;
-    const cf = Array.isArray(S.me.closeFriends) ? [...S.me.closeFriends] : [];
-    if (!cf.includes(a)) cf.push(a);
-    S.me.closeFriends = cf; $('cf-input').value = '';
-    await fbReq(`vc_users/${S.me.uid}`, 'PATCH', { closeFriends: cf }).catch(() => {});
-    renderProfile(); toast('Added to Close Friends');
+    const cf = Array.isArray(S.me.closeFriends) ? [...S.me.closeFriends] : []; if (!cf.includes(a)) cf.push(a);
+    S.me.closeFriends = cf; $('cf-input').value = ''; await fbReq(`vc_users/${S.me.uid}`, 'PATCH', { closeFriends: cf }).catch(() => {});
+    renderProfile(); toast('Added');
   };
   window.removeCloseFriend = async (a) => {
-    const cf = (S.me.closeFriends || []).filter(x => x !== a);
-    S.me.closeFriends = cf;
-    await fbReq(`vc_users/${S.me.uid}`, 'PATCH', { closeFriends: cf }).catch(() => {});
-    renderProfile();
+    S.me.closeFriends = (S.me.closeFriends || []).filter(x => x !== a);
+    await fbReq(`vc_users/${S.me.uid}`, 'PATCH', { closeFriends: S.me.closeFriends }).catch(() => {}); renderProfile();
   };
   window.savePins = () => {
     const r = $('pin-real').value.trim(), d = $('pin-decoy').value.trim(), w = $('pin-wipe').value.trim();
-    if (!r || !d) return toast('Real & Decoy PIN cannot be empty');
-    if (r === d || (w && (w === r || w === d))) return toast('All PINs must be different');
-    S.pins = { real: r, decoy: d, wipe: w, autoLockMs: Number($('auto-lock-sel').value) || 0 };
-    LS.set('vc_pins', S.pins); resetIdleTimer();
-    toast('Security PINs updated');
+    if (!r || !d || r === d || (w && (w === r || w === d))) return toast('All PINs must be non-empty & unique');
+    S.pins = { real: r, decoy: d, wipe: w, autoLockMs: Number($('auto-lock-sel').value) || 0 }; LS.set('vc_pins', S.pins); resetIdleTimer(); toast('PINs updated');
   };
-  window.toggleGhost = (k) => {
-    S.ghost[k] = !S.ghost[k]; LS.set('vc_ghost', S.ghost);
-    renderProfile(); renderCanary();
-  };
+  window.toggleGhost = (k) => { S.ghost[k] = !S.ghost[k]; LS.set('vc_ghost', S.ghost); renderProfile(); renderCanary(); };
   window.saveBackendCfg = () => {
-    const u = $('cfg-fb').value.trim().replace(/\/+$/, '');
-    if (u) localStorage.setItem('vc_firebase', JSON.stringify({ url: u }));
-    LS.set('vc_cloudinary', { cloudName: $('cfg-cl-name').value.trim(), preset: $('cfg-cl-preset').value.trim() });
-    refreshAll(true);
+    const u = $('cfg-fb').value.trim().replace(/\/+$/, ''); if (u) localStorage.setItem('vc_firebase', JSON.stringify({ url: u }));
+    LS.set('vc_cloudinary', { cloudName: $('cfg-cl-name').value.trim(), preset: $('cfg-cl-preset').value.trim() }); refreshAll(true);
   };
 
-  // ---------------- 1080x1350 VAULT ID PASS PNG ----------------
-  window.exportIdPassPng = () => {
-    const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
-    const ctx = c.getContext('2d');
+  window.exportIdPassPng = async () => {
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const ctx = c.getContext('2d');
     ctx.fillStyle = '#0d0d0f'; ctx.fillRect(0, 0, 1080, 1350);
-    ctx.strokeStyle = '#2a2a33'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.roundRect(70, 90, 940, 1170, 44); ctx.fillStyle = '#141418'; ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#2a2a33'; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(70, 90, 940, 1170, 44); ctx.fillStyle = '#141418'; ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#d97706'; ctx.font = '600 30px monospace'; ctx.fillText('VERIFIED MEMBER PASS · E2EE', 130, 190);
-    ctx.fillStyle = '#f4f4f6'; ctx.font = '700 84px -apple-system, sans-serif';
-    ctx.fillText(S.me.maskName || S.me.name, 130, 340);
-    ctx.fillStyle = '#d97706'; ctx.font = '600 54px monospace'; ctx.fillText(S.me.addr, 130, 430);
-    if (S.me.maskBio) {
-      ctx.fillStyle = '#a1a1aa'; ctx.font = '400 38px -apple-system, sans-serif';
-      ctx.fillText(S.me.maskBio.slice(0, 42), 130, 520);
+    const av = safeImg(S.me.avatarMask);
+    if (av) {
+      await new Promise(res => { const im = new Image(); im.onload = () => { ctx.save(); ctx.beginPath(); ctx.roundRect(130, 240, 150, 150, 34); ctx.clip(); ctx.drawImage(im, 130, 240, 150, 150); ctx.restore(); res(); }; im.onerror = res; im.src = av; });
     }
-    ctx.strokeStyle = '#26262f'; ctx.beginPath(); ctx.moveTo(130, 620); ctx.lineTo(950, 620); ctx.stroke();
-    ctx.fillStyle = '#71717a'; ctx.font = '500 28px monospace';
-    ctx.fillText('CIPHER SUITE', 130, 720); ctx.fillText('STATUS', 600, 720);
-    ctx.fillStyle = '#e4e4e7'; ctx.font = '600 38px monospace';
-    ctx.fillText('AES-256-GCM', 130, 775); ctx.fillStyle = '#22c55e'; ctx.fillText('ACTIVE', 600, 775);
-    if (S.me.igHandle) {
-      ctx.fillStyle = '#71717a'; ctx.font = '500 28px monospace'; ctx.fillText('INSTAGRAM', 130, 910);
-      ctx.fillStyle = '#a5b4fc'; ctx.font = '600 42px monospace'; ctx.fillText(S.me.igHandle, 130, 965);
-    }
-    ctx.fillStyle = '#3f3f46'; ctx.font = '500 26px monospace';
-    ctx.fillText('ISSUED ' + new Date().toLocaleDateString(), 130, 1180);
-    downloadOrShareCanvas(c, `vault-pass-${S.me.addr.replace('#', '-')}.png`);
+    const yOff = av ? 470 : 340;
+    ctx.fillStyle = '#f4f4f6'; ctx.font = '700 80px -apple-system, sans-serif'; ctx.fillText(S.me.maskName || S.me.name, 130, yOff);
+    ctx.fillStyle = '#d97706'; ctx.font = '600 52px monospace'; ctx.fillText(S.me.addr, 130, yOff + 85);
+    ctx.fillStyle = '#71717a'; ctx.font = '500 28px monospace'; ctx.fillText('ANON Q&A BOX CODE', 130, 740);
+    ctx.fillStyle = '#a5b4fc'; ctx.font = '700 62px monospace'; ctx.fillText(S.me.anonCode || '------', 130, 820);
+    ctx.fillStyle = '#3f3f46'; ctx.font = '500 26px monospace'; ctx.fillText('ISSUED ' + new Date().toLocaleDateString(), 130, 1180);
+    downloadOrShareCanvas(c, `vault-pass-${S.me.addr.replace('#','-')}.png`);
   };
-
   function downloadOrShareCanvas(canvas, filename) {
     canvas.toBlob(async (blob) => {
       if (!blob) return;
       const file = new File([blob], filename, { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: filename }); return; } catch {}
-      }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
-      toast('Saved ' + filename);
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: filename }); return; } catch {} }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); toast('Saved ' + filename);
     }, 'image/png');
   }
 
-  // ---------------- IN-APP SUPPORT CHAT (linked to VaultAdmin!) ----------------
+  // ---------------- SUPPORT ----------------
   window.openSupportModal = async () => {
     if (!S.me) return;
-    try { const remote = await fbReq(`vc_support/${S.me.uid}`); if (remote) S.support[S.me.uid] = remote; } catch {}
-    const thread = S.support[S.me.uid] || { msgs: {} };
-    const msgs = thread.msgs ? Object.values(thread.msgs).sort((a, b) => (a.ts || 0) - (b.ts || 0)) : [];
+    try { const rem = await fbReq(`vc_support/${S.me.uid}`); if (rem) S.support[S.me.uid] = rem; } catch {}
+    const msgs = S.support[S.me.uid]?.msgs ? Object.values(S.support[S.me.uid].msgs).sort((a, b) => (a.ts || 0) - (b.ts || 0)) : [];
     openModal(`
       <div class="sheet-handle"></div>
-      <div class="row-between">
-        <div><strong style="font-size:15.5px">Support Chat</strong><div class="dim" style="font-size:11px">Direct line to admin · Appeal or report bugs</div></div>
-        <button class="icon-btn" onclick="closeModal()"><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-      </div>
+      <div class="row-between"><div><strong style="font-size:15.5px">Support Chat</strong><div class="dim" style="font-size:11px">Direct line to admin</div></div><button class="icon-btn" onclick="closeModal()"><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
       <div id="sup-list" class="col" style="max-height:46dvh;overflow-y:auto;gap:8px;padding:4px 0">
-        ${msgs.length ? msgs.map(m => `
-          <div class="card-flat" style="align-self:${m.from === 'admin' ? 'flex-start' : 'flex-end'};max-width:85%;background:${m.from === 'admin' ? 'var(--surface-3)' : 'var(--room-out)'}">
-            <div class="dim" style="font-size:10px;margin-bottom:2px">${m.from === 'admin' ? 'Admin' : 'You'} · ${fmtTime(m.ts)}</div>
-            <div style="font-size:13px;white-space:pre-wrap">${esc(m.text)}</div>
-          </div>`).join('') : `<div class="dim" style="font-size:12.5px;text-align:center;padding:18px 0">Send a message to reach the admin team.</div>`}
+        ${msgs.length ? msgs.map(m => `<div class="card-flat" style="align-self:${m.from==='admin'?'flex-start':'flex-end'};max-width:85%;background:${m.from==='admin'?'var(--surface-3)':'var(--room-out)'}"><div class="dim" style="font-size:10px;margin-bottom:2px">${m.from==='admin'?'Admin':'You'} · ${fmtTime(m.ts)}</div><div style="font-size:13px;white-space:pre-wrap">${esc(m.text)}</div></div>`).join('') : `<div class="dim" style="font-size:12.5px;text-align:center;padding:18px 0">Send a message to admin.</div>`}
       </div>
-      <div class="row">
-        <input id="sup-in" class="grow" placeholder="Describe your issue or appeal..." onkeydown="if(event.key==='Enter')sendSupportMsg()" />
-        <button class="btn btn-primary btn-sm" onclick="sendSupportMsg()">Send</button>
-      </div>
+      <div class="row"><input id="sup-in" class="grow" placeholder="Issue or appeal..." onkeydown="if(event.key==='Enter')sendSupportMsg()" /><button class="btn btn-primary btn-sm" onclick="sendSupportMsg()">Send</button></div>
     `);
-    const sl = $('sup-list'); if (sl) sl.scrollTop = sl.scrollHeight;
+    if ($('sup-list')) $('sup-list').scrollTop = $('sup-list').scrollHeight;
   };
   window.sendSupportMsg = async () => {
-    const txt = ($('sup-in')?.value || '').trim(); if (!txt || !S.me) return;
-    $('sup-in').value = '';
-    const mid = uidGen('sm'), now = Date.now();
-    const msg = { id: mid, from: 'user', text: txt, ts: now };
-    if (!S.support[S.me.uid]) S.support[S.me.uid] = { msgs: {} };
-    if (!S.support[S.me.uid].msgs) S.support[S.me.uid].msgs = {};
+    const txt = ($('sup-in')?.value || '').trim(); if (!txt || !S.me) return; $('sup-in').value = '';
+    const mid = uidGen('sm'), now = Date.now(), msg = { id: mid, from: 'user', text: txt, ts: now };
+    if (!S.support[S.me.uid]) S.support[S.me.uid] = { msgs: {} }; if (!S.support[S.me.uid].msgs) S.support[S.me.uid].msgs = {};
     S.support[S.me.uid].msgs[mid] = msg;
-    const meta = {
-      uid: S.me.uid, userName: S.me.name, userEmail: S.me.email, userAddr: S.me.addr,
-      userStatus: S.me.status || 'active', status: 'open', lastMsgAt: now, lastText: txt, unreadAdmin: true
-    };
+    const meta = { uid: S.me.uid, userName: S.me.name, userEmail: S.me.email, userAddr: S.me.addr, userStatus: S.me.status||'active', status: 'open', lastMsgAt: now, lastText: txt, unreadAdmin: true };
     Object.assign(S.support[S.me.uid], meta); persistLocal();
-    await Promise.all([
-      fbReq(`vc_support/${S.me.uid}`, 'PATCH', meta),
-      fbReq(`vc_support/${S.me.uid}/msgs/${mid}`, 'PUT', msg)
-    ]).catch(() => {});
+    await Promise.all([fbReq(`vc_support/${S.me.uid}`, 'PATCH', meta), fbReq(`vc_support/${S.me.uid}/msgs/${mid}`, 'PUT', msg)]).catch(() => {});
     openSupportModal();
   };
 
-  // ---------------- MODAL / OVERLAY HELPERS ----------------
   function openModal(html, center = false) {
-    const r = $('modal-root');
-    r.className = 'modal-bg' + (center ? ' center' : '');
+    const r = $('modal-root'); r.className = 'modal-bg' + (center ? ' center' : '');
     r.innerHTML = `<div class="sheet" onclick="event.stopPropagation()">${html}</div>`;
-    r.onclick = closeModal;
-    r.classList.remove('hidden');
+    r.onclick = closeModal; r.classList.remove('hidden');
   }
   window.closeModal = () => { $('modal-root').classList.add('hidden'); $('modal-root').innerHTML = ''; };
-  function showOverlay(html) {
-    const o = $('overlay-root'); o.className = 'full-overlay'; o.innerHTML = html; o.classList.remove('hidden');
-  }
-  window.closeOverlay = () => {
-    clearInterval(S.storyTimer); stopCamera();
-    $('overlay-root').classList.add('hidden'); $('overlay-root').innerHTML = '';
-  };
+  function showOverlay(html) { const o = $('overlay-root'); o.className = 'full-overlay'; o.innerHTML = html; o.classList.remove('hidden'); }
+  window.closeOverlay = () => { clearInterval(S.storyTimer); stopCamera(); $('overlay-root').classList.add('hidden'); $('overlay-root').innerHTML = ''; };
 
-  // Cross-tab instant sync when testing VaultAdmin in the same browser
   window.addEventListener('storage', (e) => {
     if (e.key && e.key.startsWith('vc_')) {
-      S.users = LS.get('vc_users', S.users);
-      S.rooms = LS.get('vc_rooms', S.rooms);
-      S.messages = LS.get('vc_messages', S.messages);
-      S.config = LS.get('vc_config', S.config);
-      S.support = LS.get('vc_support', S.support);
+      S.users = LS.get('vc_users', S.users); S.rooms = LS.get('vc_rooms', S.rooms);
+      S.messages = LS.get('vc_messages', S.messages); S.config = LS.get('vc_config', S.config); S.support = LS.get('vc_support', S.support);
       if (S.me && S.users[S.me.uid]) S.me = S.users[S.me.uid];
       if (S.unlocked && !S.decoy) renderVaultState();
     }
   });
 
-  // Boot: ensure calculator renders cleanly & check connectivity silently
   updateCalcUI();
   ensureLobby();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
-    });
+    window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {}); });
   }
 })();
 </script>
